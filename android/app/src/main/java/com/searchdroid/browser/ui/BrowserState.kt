@@ -75,6 +75,8 @@ class BrowserState(private val context: Context) {
     var pageProgress by mutableStateOf(0)
     var blockedCountForTab by mutableStateOf(0)
     var canGoBackCurrent by mutableStateOf(false)
+    var fullscreenVideoView by mutableStateOf<android.view.View?>(null)
+    var fullscreenVideoCallback by mutableStateOf<android.webkit.WebChromeClient.CustomViewCallback?>(null)
     var onOpenFileChooser: ((android.webkit.ValueCallback<Array<Uri>>) -> Unit)? = null
 
     // Lazy WebView pool: only allocated when a tab is actually visited
@@ -173,6 +175,9 @@ class BrowserState(private val context: Context) {
         }
         webViews.remove(tabId)?.destroy()
         tabs.removeAt(idx)
+        if (removed.isPrivate && tabs.none { it.isPrivate }) {
+            android.webkit.CookieManager.getInstance().flush()
+        }
         if (splitTabId == tabId) splitTabId = null
         if (tabs.isEmpty()) {
             newTab()

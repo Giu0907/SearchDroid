@@ -53,6 +53,8 @@ fun WebViewPane(
                         mediaPlaybackRequiresUserGesture = !state.settings.autoPlayAllowed
                         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                         textZoom = state.settings.defaultZoomPercent
+                        setSupportMultipleWindows(true)
+                        javaScriptCanOpenWindowsAutomatically = true
                     }
                     CookieManager.getInstance().setAcceptCookie(!tab.isPrivate)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, !state.settings.blockThirdPartyCookies)
@@ -107,6 +109,47 @@ fun WebViewPane(
                             val handler = state.onOpenFileChooser ?: return false
                             handler(filePathCallback)
                             return true
+                        }
+
+                        override fun onCreateWindow(
+                            view: WebView?,
+                            isDialog: Boolean,
+                            isUserGesture: Boolean,
+                            resultMsg: android.os.Message?
+                        ): Boolean {
+                            val hitUrl = view?.hitTestResult?.extra
+                            if (!hitUrl.isNullOrBlank() && hitUrl.startsWith("http", true)) {
+                                state.newTab(url = hitUrl, isPrivate = tab.isPrivate, select = true)
+                                return true
+                            }
+                            val ctxLocal = view?.context ?: return false
+                            val tempWebView = WebView(ctxLocal).apply {
+                                webViewClient = object : WebViewClient() {
+                                    override fun shouldOverrideUrlLoading(v: WebView?, req: WebResourceRequest?): Boolean {
+                                        val target = req?.url?.toString()
+                                        if (!target.isNullOrBlank()) {
+                                            state.newTab(url = target, isPrivate = tab.isPrivate, select = true)
+                                        }
+                                        v?.destroy()
+                                        return true
+                                    }
+                                }
+                            }
+                            val transport = resultMsg?.obj as? WebView.WebViewTransport
+                            transport?.webView = tempWebView
+                            resultMsg?.sendToTarget()
+                            return true
+                        }
+
+                        override fun onShowCustomView(view: android.view.View?, callback: CustomViewCallback?) {
+                            state.fullscreenVideoView = view
+                            state.fullscreenVideoCallback = callback
+                        }
+
+                        override fun onHideCustomView() {
+                            state.fullscreenVideoCallback?.onCustomViewHidden()
+                            state.fullscreenVideoView = null
+                            state.fullscreenVideoCallback = null
                         }
                     }
 

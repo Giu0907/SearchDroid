@@ -59,6 +59,22 @@ fun BrowserScreen(
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var menuExpanded by remember { mutableStateOf(false) }
 
+    // Fullscreen HTML5 video container
+    state.fullscreenVideoView?.let { videoView ->
+        BackHandler {
+            state.fullscreenVideoCallback?.onCustomViewHidden()
+            state.fullscreenVideoView = null
+            state.fullscreenVideoCallback = null
+        }
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                factory = { videoView },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        return
+    }
+
     BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible || state.peekUrl != null || state.canGoBackCurrent) {
         when {
             state.peekUrl != null -> state.peekUrl = null

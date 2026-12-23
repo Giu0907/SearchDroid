@@ -87,6 +87,7 @@ private fun TabsPanel(state: BrowserState) {
     var showNewSpaceDialog by remember { mutableStateOf(false) }
     var editingSpace by remember { mutableStateOf<SpaceItem?>(null) }
     var groupingTab by remember { mutableStateOf<TabItem?>(null) }
+    var tabFilter by remember { mutableStateOf("") }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Tabs · ${state.activeSpace.name}", onClose = { state.activePanel = ActivePanel.NONE }) {
@@ -97,6 +98,13 @@ private fun TabsPanel(state: BrowserState) {
                 Text("+ Space", color = p.ink, fontSize = 13.sp)
             }
         }
+        OutlinedTextField(
+            value = tabFilter,
+            onValueChange = { tabFilter = it },
+            placeholder = { Text("Switch tab (⌘K)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)
+        )
 
         // Spaces bar
         Row(
@@ -129,8 +137,11 @@ private fun TabsPanel(state: BrowserState) {
             }
         }
 
-        val pinned = state.spaceTabs.filter { it.isPinned }
-        val regular = state.spaceTabs.filter { !it.isPinned }
+        val filteredTabs = state.spaceTabs.filter {
+            tabFilter.isBlank() || it.title.contains(tabFilter, true) || it.url.contains(tabFilter, true)
+        }
+        val pinned = filteredTabs.filter { it.isPinned }
+        val regular = filteredTabs.filter { !it.isPinned }
 
         if (pinned.isNotEmpty()) {
             Row(
@@ -1004,7 +1015,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.8 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.9 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
