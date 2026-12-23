@@ -164,4 +164,79 @@ class MacTransferTest {
         assertTrue(csvOut.contains("name,url,username,password"))
         assertTrue(csvOut.contains("\"p,w\""))
     }
+
+    @Test
+    fun fullBackupJsonRoundTripPreservesAllData() {
+        val origSettings = BrowserSettings(look = LookMode.DARK, usesCustomFilters = true, customFilters = "||tracker.net^")
+        val origProfiles = listOf(ProfileItem("p1", "Personal"))
+        val origSpaces = listOf(SpaceItem("s1", "Dev", colour = 1, profileId = "p1"))
+        val origTabs = listOf(com.searchdroid.browser.model.TabItem(url = "https://github.com/Giu0907/SearchDroid", title = "SearchDroid", isPinned = true, spaceId = "s1"))
+        val origBookmarks = listOf(com.searchdroid.browser.model.BookmarkItem(title = "Android Docs", url = "https://developer.android.com", folder = "Dev", profileId = "p1"))
+        val origHistory = listOf(com.searchdroid.browser.model.HistoryEntry(url = "https://example.com", title = "Example", visitsCount = 4))
+        val origHidden = mapOf("example.com" to listOf(".cookie-banner"))
+        val origAccounts = listOf(com.searchdroid.browser.model.SavedAccount(siteName = "GitHub", url = "https://github.com", username = "Giu0907", password = "secret"))
+
+        val json = MacTransfer.exportFullBackupJson(
+            settings = origSettings,
+            profiles = origProfiles,
+            spaces = origSpaces,
+            tabs = origTabs,
+            bookmarks = origBookmarks,
+            history = origHistory,
+            hidden = origHidden,
+            accounts = origAccounts
+        )
+
+        var restoredSettings: BrowserSettings? = null
+        var restoredSpacesCount = 0
+        var restoredTabsCount = 0
+        var restoredBookmarksFolder = ""
+        var restoredHistoryCount = 0
+        var restoredHiddenCount = 0
+        var restoredAccountsCount = 0
+
+        val summary = MacTransfer.detectAndImport(
+            rawText = json,
+            fileName = "SearchDroid-Backup.json",
+            currentSettings = BrowserSettings(),
+            currentProfiles = emptyList(),
+            currentSpaces = emptyList(),
+            currentTabs = emptyList(),
+            currentBookmarks = emptyList(),
+            currentHistory = emptyList(),
+            currentHidden = emptyMap(),
+            currentAccounts = emptyList()
+        ) { s, _, sp, tb, bm, hi, hd, ac ->
+            restoredSettings = s
+            restoredSpacesCount = sp?.size ?: 0
+            restoredTabsCount = tb?.size ?: 0
+            restoredBookmarksFolder = bm?.firstOrNull()?.folder.orEmpty()
+            restoredHistoryCount = hi?.size ?: 0
+            restoredHiddenCount = hd?.get("example.com")?.size ?: 0
+            restoredAccountsCount = ac?.size ?: 0
+        }
+
+        assertTrue(summary.itemsImported >= 6)
+        assertEquals(LookMode.DARK, restoredSettings?.look)
+        assertEquals("||tracker.net^", restoredSettings?.customFilters)
+        assertEquals(1, restoredSpacesCount)
+        assertEquals(1, restoredTabsCount)
+        assertEquals("Dev", restoredBookmarksFolder)
+        assertEquals(1, restoredHistoryCount)
+        assertEquals(1, restoredHiddenCount)
+        assertEquals(1, restoredAccountsCount)
+    }
+
+    @Test
+    fun exportsBookmarksWithFolders() {
+        val html = MacTransfer.exportBookmarksHtml(
+            listOf(
+                com.searchdroid.browser.model.BookmarkItem(title = "Root Link", url = "https://root.example"),
+                com.searchdroid.browser.model.BookmarkItem(title = "Kotlin", url = "https://kotlinlang.org", folder = "Programming")
+            )
+        )
+        assertTrue(html.contains("<H3>Programming</H3>"))
+        assertTrue(html.contains("https://kotlinlang.org"))
+        assertTrue(html.contains("https://root.example"))
+    }
 }

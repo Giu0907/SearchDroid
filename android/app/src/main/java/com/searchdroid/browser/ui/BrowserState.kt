@@ -391,32 +391,37 @@ class BrowserState(private val context: Context) {
         }
     }
 
-    fun resolveUrlOrSearch(input: String): String {
-        if (input.startsWith("http://", true) || input.startsWith("https://", true) || input.startsWith("about:", true) || input.startsWith("file://", true)) {
-            return input
-        }
-        // Quick search bangs (!yt, !w, !gh, !ddg, !g, !b)
-        val bangParts = input.trim().split(Regex("\\s+"), limit = 2)
-        if (bangParts.size == 2 && bangParts[0].startsWith("!")) {
-            val q = URLEncoder.encode(bangParts[1], "UTF-8")
-            when (bangParts[0].lowercase()) {
-                "!g" -> return "https://www.google.com/search?q=$q"
-                "!ddg" -> return "https://duckduckgo.com/?q=$q"
-                "!yt" -> return "https://m.youtube.com/results?search_query=$q"
-                "!w" -> return "https://en.wikipedia.org/wiki/Special:Search?search=$q"
-                "!gh" -> return "https://github.com/search?q=$q"
-                "!b" -> return "https://search.brave.com/search?q=$q"
+    fun resolveUrlOrSearch(input: String): String = resolveInput(input, settings)
+
+    companion object {
+        fun resolveInput(input: String, settings: BrowserSettings): String {
+            val trimmed = input.trim()
+            if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true) || trimmed.startsWith("about:", true) || trimmed.startsWith("file://", true)) {
+                return trimmed
             }
+            // Quick search bangs (!yt, !w, !gh, !ddg, !g, !b)
+            val bangParts = trimmed.split(Regex("\\s+"), limit = 2)
+            if (bangParts.size == 2 && bangParts[0].startsWith("!")) {
+                val q = URLEncoder.encode(bangParts[1], "UTF-8")
+                when (bangParts[0].lowercase()) {
+                    "!g" -> return "https://www.google.com/search?q=$q"
+                    "!ddg" -> return "https://duckduckgo.com/?q=$q"
+                    "!yt" -> return "https://m.youtube.com/results?search_query=$q"
+                    "!w" -> return "https://en.wikipedia.org/wiki/Special:Search?search=$q"
+                    "!gh" -> return "https://github.com/search?q=$q"
+                    "!b" -> return "https://search.brave.com/search?q=$q"
+                }
+            }
+            if (!trimmed.contains(" ") && trimmed.contains(".") && !trimmed.endsWith(".")) {
+                return "https://$trimmed"
+            }
+            val encoded = URLEncoder.encode(trimmed, "UTF-8")
+            val custom = settings.customSearchUrl.trim()
+            if (custom.contains("%s") && (custom.startsWith("http://", true) || custom.startsWith("https://", true))) {
+                return custom.replace("%s", encoded)
+            }
+            return settings.searchEngine.searchUrlTemplate.replace("%s", encoded)
         }
-        if (!input.contains(" ") && input.contains(".") && !input.endsWith(".")) {
-            return "https://$input"
-        }
-        val encoded = URLEncoder.encode(input, "UTF-8")
-        val custom = settings.customSearchUrl.trim()
-        if (custom.contains("%s") && (custom.startsWith("http://", true) || custom.startsWith("https://", true))) {
-            return custom.replace("%s", encoded)
-        }
-        return settings.searchEngine.searchUrlTemplate.replace("%s", encoded)
     }
 
     fun onPageMetaUpdated(tabId: String, url: String, title: String?) {
