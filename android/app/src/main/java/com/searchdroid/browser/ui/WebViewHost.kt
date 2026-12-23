@@ -84,14 +84,16 @@ fun WebViewPane(
                     }
 
                     webViewClient = object : WebViewClient() {
+                        @Volatile
+                        private var currentPageHost: String? = runCatching { Uri.parse(tab.url).host }.getOrNull()
+
                         override fun shouldInterceptRequest(
                             view: WebView?,
                             request: WebResourceRequest?
                         ): WebResourceResponse? {
                             val reqUrl = request?.url?.toString() ?: return null
-                            val pageHost = view?.url?.let { Uri.parse(it).host }
-                            if (Shield.shouldBlock(reqUrl, pageHost, state.settings.blocksAdsAndTrackers, state.shieldAllowlist.toSet())) {
-                                post { if (tab.id == state.activeTabId) state.blockedCountForTab++ }
+                            if (Shield.shouldBlock(reqUrl, currentPageHost, state.settings.blocksAdsAndTrackers, state.shieldAllowlist.toSet())) {
+                                view?.post { if (tab.id == state.activeTabId) state.blockedCountForTab++ }
                                 return Shield.emptyBlockedResponse()
                             }
                             return null
@@ -102,6 +104,7 @@ fun WebViewPane(
                             request: WebResourceRequest?
                         ): Boolean {
                             val reqUrl = request?.url?.toString() ?: return false
+                            currentPageHost = runCatching { Uri.parse(reqUrl).host }.getOrNull() ?: currentPageHost
                             if (state.settings.removesClickIDs) {
                                 val stripped = Shield.stripClickIds(reqUrl)
                                 if (stripped != reqUrl) {
@@ -113,7 +116,10 @@ fun WebViewPane(
                         }
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                            if (url != null) state.onPageMetaUpdated(tab.id, url, view?.title)
+                            if (url != null) {
+                                currentPageHost = runCatching { Uri.parse(url).host }.getOrNull()
+                                state.onPageMetaUpdated(tab.id, url, view?.title)
+                            }
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {

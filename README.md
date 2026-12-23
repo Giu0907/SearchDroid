@@ -1,4 +1,34 @@
-# Search
+# Search & SearchDroid (Android)
+
+## SearchDroid for Android
+
+A lightweight, fast Android port of **Search** in Kotlin + Jetpack Compose + Android `WebView` (`android/`), preserving Search's exact minimalist palette, single omnibox, lazy tab sleeping, Spaces, Split View, Ad & Tracker Shield, Element Hider (Curtain), Reading Mode, Picture-in-Picture, Encrypted Passwords Vault, and **Mac → Android Transfer**.
+
+| Home | Page | Tabs & Spaces | Settings & Mac Import |
+|---|---|---|---|
+| ![Home](.github/android-home.png) | ![Page](.github/android-page.png) | ![Tabs](.github/android-tabs.png) | ![Settings](.github/android-settings.png) |
+
+### Mac → Android Transfer (Bring Things Over)
+Open **Menu → Settings & Mac Import → Import Mac File** to import directly from macOS Search exports:
+- `Search Settings.json` (`search-settings` v1) — appearance, tabs, shield & custom filters
+- `Spaces.json` (`search-spaces` v1) — profiles, spaces, colors, pins, and open tabs
+- `History.json` (`history` v1)
+- `Search Bookmarks.html` (Netscape HTML bookmarks)
+- `Curtain.json` (per-host hidden element CSS selectors)
+- `Passwords.csv` (`name,url,username,password`)
+
+### Building the Android App
+- Requires JDK 17, Android SDK 34, and Gradle 8.7
+- Run unit tests & build APK:
+  ```sh
+  cd android
+  gradle testDebugUnitTest assembleDebug --no-daemon
+  ```
+- GitHub Actions automatically runs unit tests and uploads `SearchDroid-debug-apk` on every push to `main`.
+
+---
+
+# Search (macOS)
 
 A small, fast, quiet web browser for the Mac, by [Office Commun](https://officecommun.com).
 
