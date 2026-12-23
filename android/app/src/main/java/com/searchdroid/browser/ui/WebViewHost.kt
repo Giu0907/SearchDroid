@@ -171,6 +171,19 @@ fun WebViewPane(
                         state.startDownload(dlUrl, userAgent, contentDisposition, mimeType)
                     }
 
+                    // Link Peek on long-press of a hyperlink
+                    setOnLongClickListener {
+                        val hit = hitTestResult
+                        if (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
+                            val link = hit.extra
+                            if (!link.isNullOrBlank() && link.startsWith("http", true)) {
+                                state.peekUrl = link
+                                return@setOnLongClickListener true
+                            }
+                        }
+                        false
+                    }
+
                     if (tab.url.isNotBlank()) {
                         loadUrl(tab.url)
                     }

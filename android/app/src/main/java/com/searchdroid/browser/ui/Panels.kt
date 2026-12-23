@@ -83,9 +83,14 @@ private fun PanelHeader(title: String, onClose: () -> Unit, trailing: @Composabl
 private fun TabsPanel(state: BrowserState) {
     val p = LocalSearchPalette.current
     var showNewSpaceDialog by remember { mutableStateOf(false) }
+    var editingSpace by remember { mutableStateOf<SpaceItem?>(null) }
+    var groupingTab by remember { mutableStateOf<TabItem?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Tabs · ${state.activeSpace.name}", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = { editingSpace = state.activeSpace }) {
+                Text("Edit", color = p.muted, fontSize = 13.sp)
+            }
             TextButton(onClick = { showNewSpaceDialog = true }) {
                 Text("+ Space", color = p.ink, fontSize = 13.sp)
             }
@@ -193,6 +198,12 @@ private fun TabsPanel(state: BrowserState) {
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        tab.groupName?.let { g ->
+                            Text("[$g]", color = p.faint, fontSize = 10.5.sp)
+                        }
+                    }
+                    TextButton(onClick = { groupingTab = tab }) {
+                        Text("Group", color = p.muted, fontSize = 11.sp)
                     }
                     TextButton(onClick = { state.toggleSplitWith(tab.id); state.activePanel = ActivePanel.NONE }) {
                         Text(if (isSplit) "Unsplit" else "Split", color = p.muted, fontSize = 11.sp)
@@ -265,6 +276,70 @@ private fun TabsPanel(state: BrowserState) {
             },
             dismissButton = {
                 TextButton(onClick = { showNewSpaceDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    editingSpace?.let { sp ->
+        var name by remember(sp.id) { mutableStateOf(sp.name) }
+        var colour by remember(sp.id) { mutableIntStateOf(sp.colour) }
+        AlertDialog(
+            onDismissRequest = { editingSpace = null },
+            title = { Text("Edit Space") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Space name") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SpaceAccentColors.forEachIndexed { idx, c ->
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(c)
+                                    .border(if (colour == idx) 2.dp else 0.dp, p.ink, CircleShape)
+                                    .clickable { colour = idx }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.renameSpace(sp.id, name)
+                    state.recolorSpace(sp.id, colour)
+                    editingSpace = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                Row {
+                    if (state.spaces.size > 1) {
+                        TextButton(onClick = {
+                            state.deleteSpace(sp.id)
+                            editingSpace = null
+                        }) { Text("Delete", color = p.unsafe) }
+                    }
+                    TextButton(onClick = { editingSpace = null }) { Text("Cancel") }
+                }
+            }
+        )
+    }
+
+    groupingTab?.let { tab ->
+        var groupText by remember(tab.id) { mutableStateOf(tab.groupName.orEmpty()) }
+        AlertDialog(
+            onDismissRequest = { groupingTab = null },
+            title = { Text("Tab Group") },
+            text = {
+                OutlinedTextField(value = groupText, onValueChange = { groupText = it }, label = { Text("Group name (leave blank to ungroup)") }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.setTabGroup(tab.id, groupText)
+                    groupingTab = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { groupingTab = null }) { Text("Cancel") }
             }
         )
     }
@@ -457,11 +532,38 @@ private fun HiddenElementsPanel(state: BrowserState) {
 private fun ReaderPanel(state: BrowserState) {
     val p = LocalSearchPalette.current
     val article = state.readerArticle
-    var fontSize by remember { mutableFloatStateOf(17f) }
-    Column(modifier = Modifier.fillMaxSize()) {
+    val s = state.settings
+    val bgColor = when (s.readerTheme) {
+        "light" -> androidx.compose.ui.graphics.Color(0xFFFFFFFF)
+        "sepia" -> androidx.compose.ui.graphics.Color(0xFFF6F0E4)
+        "dark" -> androidx.compose.ui.graphics.Color(0xFF181818)
+        else -> p.ground
+    }
+    val fgColor = when (s.readerTheme) {
+        "light", "sepia" -> androidx.compose.ui.graphics.Color(0xFF171717)
+        "dark" -> androidx.compose.ui.graphics.Color(0xFFEDEDED)
+        else -> p.ink
+    }
+    val fontFamily = if (s.readerSerif) FontFamily.Serif else FontFamily.SansSerif
+
+    Column(modifier = Modifier.fillMaxSize().background(bgColor)) {
         PanelHeader("Reading Mode", onClose = { state.activePanel = ActivePanel.NONE }) {
-            TextButton(onClick = { fontSize = (fontSize - 2f).coerceAtLeast(13f) }) { Text("A-", color = p.ink) }
-            TextButton(onClick = { fontSize = (fontSize + 2f).coerceAtMost(26f) }) { Text("A+", color = p.ink) }
+            TextButton(onClick = { state.updateSettings { it.copy(readerSerif = !it.readerSerif) } }) {
+                Text(if (s.readerSerif) "Serif" else "Sans", color = fgColor, fontSize = 12.sp)
+            }
+            TextButton(onClick = {
+                val next = when (s.readerTheme) {
+                    "auto" -> "light"
+                    "light" -> "sepia"
+                    "sepia" -> "dark"
+                    else -> "auto"
+                }
+                state.updateSettings { it.copy(readerTheme = next) }
+            }) {
+                Text(s.readerTheme.replaceFirstChar { it.uppercase() }, color = fgColor, fontSize = 12.sp)
+            }
+            TextButton(onClick = { state.updateSettings { it.copy(readerFontSize = (it.readerFontSize - 2).coerceAtLeast(13)) } }) { Text("A-", color = fgColor) }
+            TextButton(onClick = { state.updateSettings { it.copy(readerFontSize = (it.readerFontSize + 2).coerceAtMost(26)) } }) { Text("A+", color = fgColor) }
         }
         if (article != null) {
             Column(
@@ -471,16 +573,17 @@ private fun ReaderPanel(state: BrowserState) {
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(article.title, color = p.ink, fontSize = (fontSize + 7).sp, fontWeight = FontWeight.Bold, lineHeight = (fontSize + 13).sp)
+                Text(article.title, color = fgColor, fontFamily = fontFamily, fontSize = (s.readerFontSize + 7).sp, fontWeight = FontWeight.Bold, lineHeight = (s.readerFontSize + 13).sp)
                 HorizontalDivider(color = p.hairline)
                 article.blocks.forEach { (tag, text) ->
                     val isHeading = tag.startsWith("h")
                     Text(
                         text = text,
-                        color = p.ink,
-                        fontSize = if (isHeading) (fontSize + 3).sp else fontSize.sp,
+                        color = fgColor,
+                        fontFamily = fontFamily,
+                        fontSize = if (isHeading) (s.readerFontSize + 3).sp else s.readerFontSize.sp,
                         fontWeight = if (isHeading) FontWeight.SemiBold else FontWeight.Normal,
-                        lineHeight = (fontSize * 1.55f).sp
+                        lineHeight = (s.readerFontSize * 1.55f).sp
                     )
                 }
             }
@@ -703,6 +806,12 @@ private fun SettingsPanel(
                 SettingSwitch("Show bookmarks bar", s.showsBookmarksBar) { v ->
                     state.updateSettings { it.copy(showsBookmarksBar = v) }
                 }
+                SettingSwitch("Show only site in address bar", s.showOnlySiteInOmnibox) { v ->
+                    state.updateSettings { it.copy(showOnlySiteInOmnibox = v) }
+                }
+                SettingSwitch("Address bar at top", s.addressBarAtTop) { v ->
+                    state.updateSettings { it.copy(addressBarAtTop = v) }
+                }
                 SettingSwitch("Roomy tab rows", s.roomyTabs) { v ->
                     state.updateSettings { it.copy(roomyTabs = v) }
                 }
@@ -769,6 +878,18 @@ private fun SettingsPanel(
                 SettingSwitch("Sleep inactive tabs to save RAM", s.sleepsTabs) { v ->
                     state.updateSettings { it.copy(sleepsTabs = v) }
                 }
+                if (s.sleepsTabs) {
+                    Text("Sleep after (minutes)", color = p.muted, fontSize = 12.5.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5, 15, 30, 60).forEach { mins ->
+                            SearchChoicePill(
+                                label = "${mins}m",
+                                selected = s.sleepAfterMinutes == mins,
+                                onClick = { state.updateSettings { it.copy(sleepAfterMinutes = mins) } }
+                            )
+                        }
+                    }
+                }
                 SettingSwitch("Open new tab after current", s.newTabAfterCurrent) { v ->
                     state.updateSettings { it.copy(newTabAfterCurrent = v) }
                 }
@@ -828,7 +949,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.4 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.5 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

@@ -344,6 +344,22 @@ object MacTransfer {
         return root.toString(2)
     }
 
+    fun exportBookmarksHtml(bookmarks: List<BookmarkItem>): String {
+        val sb = StringBuilder()
+        sb.appendLine("<!DOCTYPE NETSCAPE-Bookmark-file-1>")
+        sb.appendLine("<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">")
+        sb.appendLine("<TITLE>Search Bookmarks</TITLE>")
+        sb.appendLine("<H1>Bookmarks</H1>")
+        sb.appendLine("<DL><p>")
+        bookmarks.forEach { b ->
+            val safeUrl = b.url.replace("\"", "&quot;")
+            val safeTitle = b.title.replace("<", "&lt;").replace(">", "&gt;")
+            sb.appendLine("    <DT><A HREF=\"$safeUrl\">$safeTitle</A>")
+        }
+        sb.appendLine("</DL><p>")
+        return sb.toString()
+    }
+
     private fun importFullBackup(
         root: JSONObject,
         onApply: (

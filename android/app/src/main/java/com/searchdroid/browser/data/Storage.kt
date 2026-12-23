@@ -86,6 +86,9 @@ class SearchStorage(private val context: Context) {
                 offerSavePasswords = j.optBoolean("offerSavePasswords", true),
                 readerFontSize = j.optInt("readerFontSize", 17),
                 readerSerif = j.optBoolean("readerSerif", false),
+                readerTheme = j.optString("readerTheme", "auto"),
+                addressBarAtTop = j.optBoolean("addressBarAtTop", false),
+                showOnlySiteInOmnibox = j.optBoolean("showOnlySiteInOmnibox", true),
                 activeProfileId = j.optString("activeProfileId", "default"),
                 activeSpaceId = j.optString("activeSpaceId", "default-space")
             )
@@ -126,6 +129,9 @@ class SearchStorage(private val context: Context) {
             put("offerSavePasswords", s.offerSavePasswords)
             put("readerFontSize", s.readerFontSize)
             put("readerSerif", s.readerSerif)
+            put("readerTheme", s.readerTheme)
+            put("addressBarAtTop", s.addressBarAtTop)
+            put("showOnlySiteInOmnibox", s.showOnlySiteInOmnibox)
             put("activeProfileId", s.activeProfileId)
             put("activeSpaceId", s.activeSpaceId)
         }

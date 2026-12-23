@@ -76,6 +76,9 @@ data class BrowserSettings(
     val offerSavePasswords: Boolean = true,
     val readerFontSize: Int = 17,
     val readerSerif: Boolean = false,
+    val readerTheme: String = "auto",
+    val addressBarAtTop: Boolean = false,
+    val showOnlySiteInOmnibox: Boolean = true,
     val activeProfileId: String = "default",
     val activeSpaceId: String = "default-space"
 )

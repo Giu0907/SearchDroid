@@ -53,8 +53,9 @@ fun BrowserScreen(
     val focusManager = LocalFocusManager.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible) {
+    BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible || state.peekUrl != null) {
         when {
+            state.peekUrl != null -> state.peekUrl = null
             state.siteCardVisible -> state.siteCardVisible = false
             state.elementPickerActive -> state.toggleElementPicker()
             state.findInPageVisible -> {
@@ -62,6 +63,14 @@ fun BrowserScreen(
                 state.clearFind()
             }
             state.activePanel != ActivePanel.NONE -> state.activePanel = ActivePanel.NONE
+        }
+    }
+
+    // Periodic automatic tab sleep check
+    LaunchedEffect(state.settings.sleepsTabs, state.settings.sleepAfterMinutes) {
+        while (true) {
+            delay(60_000L)
+            state.checkSleepInactiveTabs()
         }
     }
 
@@ -86,6 +95,170 @@ fun BrowserScreen(
             .background(p.frame)
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
     ) {
+        val omniboxBar: @Composable () -> Unit = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = { state.goBack() }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = p.muted, modifier = Modifier.size(18.dp))
+                }
+
+                // Single Omnibox Field
+                val currentUrl = state.focusedTab?.url.orEmpty()
+                val isHttps = currentUrl.startsWith("https://", true)
+                val isHttp = currentUrl.startsWith("http://", true)
+                val shownText = if (state.omniboxFocused || !state.settings.showOnlySiteInOmnibox) {
+                    state.omniboxText
+                } else {
+                    state.displayHostOrUrl(currentUrl)
+                }
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(p.ground)
+                        .border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (isHttps || isHttp) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { state.siteCardVisible = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isHttps) p.safe else p.unsafe)
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (shownText.isEmpty()) {
+                            Text("Search or enter address", color = p.muted, fontSize = 13.5.sp, maxLines = 1)
+                        }
+                        BasicTextField(
+                            value = shownText,
+                            onValueChange = { state.omniboxText = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = p.ink, fontSize = 13.5.sp),
+                            cursorBrush = SolidColor(p.ink),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                            keyboardActions = KeyboardActions(onGo = {
+                                focusManager.clearFocus()
+                                state.navigate(state.omniboxText)
+                            }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { f ->
+                                    state.omniboxFocused = f.isFocused
+                                    if (f.isFocused && state.omniboxText.isBlank() && currentUrl.isNotBlank()) {
+                                        state.omniboxText = currentUrl
+                                    }
+                                }
+                        )
+                    }
+                    if (state.omniboxFocused && state.omniboxText.isNotEmpty()) {
+                        IconButton(onClick = { state.omniboxText = "" }, modifier = Modifier.size(22.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear", tint = p.muted, modifier = Modifier.size(13.dp))
+                        }
+                    } else if (currentUrl.isNotBlank()) {
+                        IconButton(onClick = { state.reload() }, modifier = Modifier.size(22.dp)) {
+                            Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = p.muted, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+
+                // Tab count pill
+                Box(
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(p.wash)
+                        .clickable {
+                            state.activePanel = if (state.activePanel == ActivePanel.TABS) ActivePanel.NONE else ActivePanel.TABS
+                        }
+                        .padding(horizontal = 9.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("${state.spaceTabs.size}", color = p.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                }
+
+                // Overflow Menu (monochrome Search popover)
+                Box {
+                    IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = p.muted, modifier = Modifier.size(18.dp))
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        modifier = Modifier.background(p.ground).border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
+                    ) {
+                        DropdownMenuItem(text = { Text("Forward") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }, onClick = { menuExpanded = false; state.goForward() })
+                        DropdownMenuItem(text = { Text("Reload from Origin") }, onClick = { menuExpanded = false; state.reloadFromOrigin() })
+                        DropdownMenuItem(text = { Text("Duplicate Tab") }, onClick = { menuExpanded = false; state.duplicateCurrentTab() })
+                        if (state.closedTabs.isNotEmpty()) {
+                            DropdownMenuItem(text = { Text("Reopen Closed Tab") }, onClick = { menuExpanded = false; state.reopenClosedTab() })
+                        }
+                        DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
+                        DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })
+                        DropdownMenuItem(text = { Text(if (state.elementPickerActive) "Stop Hiding Elements" else "Hide Element") }, onClick = { menuExpanded = false; state.toggleElementPicker() })
+                        DropdownMenuItem(text = { Text("Floating Video (PiP)") }, onClick = { menuExpanded = false; onEnterPiP() })
+                        DropdownMenuItem(text = { Text("Find in Page") }, onClick = { menuExpanded = false; state.findInPageVisible = true })
+                        val host = currentUrl.let { runCatching { Uri.parse(it).host?.lowercase() }.getOrNull() }
+                        val shieldPaused = host != null && state.shieldAllowlist.contains(host)
+                        DropdownMenuItem(text = { Text(if (shieldPaused) "Resume Shield on Site" else "Pause Shield on Site (${state.blockedCountForTab} blocked)") }, onClick = { menuExpanded = false; state.toggleShieldForCurrentSite() })
+                        HorizontalDivider()
+                        DropdownMenuItem(text = { Text("Extensions (${state.extensions.count { it.enabled }} active)") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.EXTENSIONS })
+                        DropdownMenuItem(text = { Text("Bookmarks") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.BOOKMARKS })
+                        DropdownMenuItem(text = { Text("History") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.HISTORY })
+                        DropdownMenuItem(text = { Text("Downloads") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.DOWNLOADS })
+                        DropdownMenuItem(text = { Text("Passwords Vault") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.PASSWORDS })
+                        DropdownMenuItem(text = { Text("Hidden Elements") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.HIDDEN_ELEMENTS })
+                        DropdownMenuItem(text = { Text("DevTools Console") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.DEVTOOLS })
+                        DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.SETTINGS })
+                    }
+                }
+            }
+        }
+
+        if (state.settings.addressBarAtTop) {
+            omniboxBar()
+        }
+
+        // Bookmarks Bar (when enabled in Settings)
+        if (state.settings.showsBookmarksBar && state.bookmarks.isNotEmpty() && state.activePanel == ActivePanel.NONE) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                state.bookmarks.take(20).forEach { bm ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(p.wash)
+                            .clickable { state.navigate(bm.url) }
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Text(bm.title.ifBlank { bm.url }, color = p.ink, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+
         // Main Page Card(s)
         Box(
             modifier = Modifier
@@ -306,6 +479,46 @@ fun BrowserScreen(
                 }
             }
 
+            // Link Peek Overlay
+            state.peekUrl?.let { peek ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .clickable { state.peekUrl = null }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(14.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.ground)
+                            .border(0.5.dp, p.hairline, RoundedCornerShape(14.dp))
+                            .clickable(enabled = false) {}
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(peek, color = p.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                state.newTab(url = peek, select = true)
+                                state.peekUrl = null
+                            }) { Text("Open in Tab", color = p.ink, fontSize = 12.5.sp) }
+                            IconButton(onClick = { state.peekUrl = null }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Close peek", tint = p.muted, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        HorizontalDivider(color = p.hairline, thickness = 0.5.dp)
+                        WebViewPane(
+                            tab = com.searchdroid.browser.model.TabItem(id = "peek-${peek.hashCode()}", url = peek),
+                            state = state,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
             // Full-screen Panel Host
             SearchPanelHost(
                 state = state,
@@ -332,130 +545,8 @@ fun BrowserScreen(
             }
         }
 
-        // Minimalist Search Omnibox + Controls Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(onClick = { state.goBack() }, modifier = Modifier.size(34.dp)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = p.muted, modifier = Modifier.size(18.dp))
-            }
-
-            // Single Omnibox Field
-            val currentUrl = state.focusedTab?.url.orEmpty()
-            val isHttps = currentUrl.startsWith("https://", true)
-            val isHttp = currentUrl.startsWith("http://", true)
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(p.ground)
-                    .border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 11.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isHttps || isHttp) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clickable { state.siteCardVisible = true },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(if (isHttps) p.safe else p.unsafe)
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                }
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (state.omniboxText.isEmpty()) {
-                        Text("Search or enter address", color = p.muted, fontSize = 13.5.sp, maxLines = 1)
-                    }
-                    BasicTextField(
-                        value = state.omniboxText,
-                        onValueChange = { state.omniboxText = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = p.ink, fontSize = 13.5.sp),
-                        cursorBrush = SolidColor(p.ink),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = {
-                            focusManager.clearFocus()
-                            state.navigate(state.omniboxText)
-                        }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { f -> state.omniboxFocused = f.isFocused }
-                    )
-                }
-                if (state.omniboxFocused && state.omniboxText.isNotEmpty()) {
-                    IconButton(onClick = { state.omniboxText = "" }, modifier = Modifier.size(22.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear", tint = p.muted, modifier = Modifier.size(13.dp))
-                    }
-                } else if (currentUrl.isNotBlank()) {
-                    IconButton(onClick = { state.reload() }, modifier = Modifier.size(22.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = p.muted, modifier = Modifier.size(14.dp))
-                    }
-                }
-            }
-
-            // Tab count pill
-            Box(
-                modifier = Modifier
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(p.wash)
-                    .clickable {
-                        state.activePanel = if (state.activePanel == ActivePanel.TABS) ActivePanel.NONE else ActivePanel.TABS
-                    }
-                    .padding(horizontal = 9.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("${state.spaceTabs.size}", color = p.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-            }
-
-            // Overflow Menu (monochrome Search popover)
-            Box {
-                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = p.muted, modifier = Modifier.size(18.dp))
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    modifier = Modifier.background(p.ground).border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
-                ) {
-                    DropdownMenuItem(text = { Text("Forward") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }, onClick = { menuExpanded = false; state.goForward() })
-                    DropdownMenuItem(text = { Text("Reload from Origin") }, onClick = { menuExpanded = false; state.reloadFromOrigin() })
-                    DropdownMenuItem(text = { Text("Duplicate Tab") }, onClick = { menuExpanded = false; state.duplicateCurrentTab() })
-                    if (state.closedTabs.isNotEmpty()) {
-                        DropdownMenuItem(text = { Text("Reopen Closed Tab") }, onClick = { menuExpanded = false; state.reopenClosedTab() })
-                    }
-                    DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
-                    DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })
-                    DropdownMenuItem(text = { Text(if (state.elementPickerActive) "Stop Hiding Elements" else "Hide Element") }, onClick = { menuExpanded = false; state.toggleElementPicker() })
-                    DropdownMenuItem(text = { Text("Floating Video (PiP)") }, onClick = { menuExpanded = false; onEnterPiP() })
-                    DropdownMenuItem(text = { Text("Find in Page") }, onClick = { menuExpanded = false; state.findInPageVisible = true })
-                    val host = currentUrl.let { runCatching { Uri.parse(it).host?.lowercase() }.getOrNull() }
-                    val shieldPaused = host != null && state.shieldAllowlist.contains(host)
-                    DropdownMenuItem(text = { Text(if (shieldPaused) "Resume Shield on Site" else "Pause Shield on Site (${state.blockedCountForTab} blocked)") }, onClick = { menuExpanded = false; state.toggleShieldForCurrentSite() })
-                    HorizontalDivider()
-                    DropdownMenuItem(text = { Text("Extensions (${state.extensions.count { it.enabled }} active)") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.EXTENSIONS })
-                    DropdownMenuItem(text = { Text("Bookmarks") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.BOOKMARKS })
-                    DropdownMenuItem(text = { Text("History") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.HISTORY })
-                    DropdownMenuItem(text = { Text("Downloads") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.DOWNLOADS })
-                    DropdownMenuItem(text = { Text("Passwords Vault") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.PASSWORDS })
-                    DropdownMenuItem(text = { Text("Hidden Elements") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.HIDDEN_ELEMENTS })
-                    DropdownMenuItem(text = { Text("DevTools Console") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.DEVTOOLS })
-                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.SETTINGS })
-                }
-            }
+        if (!state.settings.addressBarAtTop) {
+            omniboxBar()
         }
     }
 }

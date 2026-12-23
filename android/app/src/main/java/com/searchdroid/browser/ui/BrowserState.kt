@@ -62,6 +62,7 @@ class BrowserState(private val context: Context) {
 
     var activePanel by mutableStateOf(ActivePanel.NONE)
     var siteCardVisible by mutableStateOf(false)
+    var peekUrl by mutableStateOf<String?>(null)
     var omniboxFocused by mutableStateOf(false)
     var omniboxText by mutableStateOf("")
     var findInPageVisible by mutableStateOf(false)
@@ -208,6 +209,35 @@ class BrowserState(private val context: Context) {
             wakeTab(tabId)
             splitTabId = tabId
         }
+    }
+
+    fun setTabGroup(tabId: String, groupName: String?) {
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx >= 0) {
+            tabs[idx] = tabs[idx].copy(groupName = groupName?.trim()?.takeIf { it.isNotEmpty() })
+            storage.saveTabs(tabs)
+        }
+    }
+
+    fun checkSleepInactiveTabs() {
+        if (!settings.sleepsTabs || settings.sleepAfterMinutes <= 0) return
+        val cutoffMs = System.currentTimeMillis() - (settings.sleepAfterMinutes * 60_000L)
+        var changed = false
+        for (i in tabs.indices) {
+            val t = tabs[i]
+            if (t.id != activeTabId && t.id != splitTabId && !t.isPinned && !t.keepAwake && !t.isSleeping && t.lastActiveMs < cutoffMs) {
+                webViews.remove(t.id)?.destroy()
+                tabs[i] = t.copy(isSleeping = true)
+                changed = true
+            }
+        }
+        if (changed) storage.saveTabs(tabs)
+    }
+
+    fun displayHostOrUrl(rawUrl: String): String {
+        if (rawUrl.isBlank()) return ""
+        if (!settings.showOnlySiteInOmnibox) return rawUrl
+        return runCatching { Uri.parse(rawUrl).host?.removePrefix("www.") ?: rawUrl }.getOrDefault(rawUrl)
     }
 
     fun navigate(input: String, tabId: String = focusedTab?.id ?: activeTabId) {
@@ -604,6 +634,8 @@ class BrowserState(private val context: Context) {
         hidden = hiddenSelectors,
         accounts = accounts
     )
+
+    fun exportBookmarksHtml(): String = MacTransfer.exportBookmarksHtml(bookmarks)
 
     fun goBack() = webViews[focusedTab?.id]?.takeIf { it.canGoBack() }?.goBack()
     fun goForward() = webViews[focusedTab?.id]?.takeIf { it.canGoForward() }?.goForward()
