@@ -64,6 +64,7 @@ class BrowserState(private val context: Context) {
     var readerArticle by mutableStateOf<ReaderArticle?>(null)
     var pendingSaveCredential by mutableStateOf<PendingCredentialPrompt?>(null)
     var statusBanner by mutableStateOf<String?>(null)
+    var lastTransferMessage by mutableStateOf<String?>(null)
     var pageProgress by mutableStateOf(0)
     var blockedCountForTab by mutableStateOf(0)
 
@@ -430,6 +431,7 @@ class BrowserState(private val context: Context) {
             }
         }
         statusBanner = summary.description
+        lastTransferMessage = summary.description
         return summary.description
     }
 

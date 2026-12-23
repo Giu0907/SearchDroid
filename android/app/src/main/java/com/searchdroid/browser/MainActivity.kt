@@ -27,11 +27,19 @@ class MainActivity : ComponentActivity() {
         if (uri != null) {
             try {
                 val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val name = uri.lastPathSegment ?: "import.json"
+                val name = resolveDisplayName(uri) ?: uri.lastPathSegment ?: "import.json"
                 browserState.importFromFileText(text, name)
             } catch (e: Exception) {
-                browserState.statusBanner = "Import failed: ${e.message}"
+                val err = "Import failed: ${e.message}"
+                browserState.statusBanner = err
+                browserState.lastTransferMessage = err
             }
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        return contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
         }
     }
 
@@ -41,8 +49,11 @@ class MainActivity : ComponentActivity() {
                 val json = browserState.exportBackupJson()
                 contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
                 browserState.statusBanner = "Backup exported"
+                browserState.lastTransferMessage = "Backup exported successfully"
             } catch (e: Exception) {
-                browserState.statusBanner = "Export failed: ${e.message}"
+                val err = "Export failed: ${e.message}"
+                browserState.statusBanner = err
+                browserState.lastTransferMessage = err
             }
         }
     }

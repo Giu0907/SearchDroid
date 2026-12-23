@@ -525,6 +525,17 @@ private fun SettingsPanel(
                     Text("Export Backup", color = p.ink)
                 }
             }
+            state.lastTransferMessage?.let { msg ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(p.wash)
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(msg, color = p.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                }
+            }
 
             HorizontalDivider(color = p.hairline)
             Text("Appearance", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)

@@ -208,10 +208,17 @@ fun BrowserScreen(
                 }
             }
 
-            // Status toast banner
+            // Full-screen Panel Host
+            SearchPanelHost(
+                state = state,
+                onPickImportFile = onPickImportFile,
+                onExportBackup = onExportBackup
+            )
+
+            // Status toast banner (rendered above panels so feedback is always visible)
             state.statusBanner?.let { msg ->
                 LaunchedEffect(msg) {
-                    kotlinx.coroutines.delay(2400)
+                    kotlinx.coroutines.delay(3500)
                     if (state.statusBanner == msg) state.statusBanner = null
                 }
                 Box(
@@ -225,13 +232,6 @@ fun BrowserScreen(
                     Text(msg, color = p.ground, fontSize = 12.sp)
                 }
             }
-
-            // Full-screen Panel Host
-            SearchPanelHost(
-                state = state,
-                onPickImportFile = onPickImportFile,
-                onExportBackup = onExportBackup
-            )
         }
 
         // Minimalist Search Omnibox + Controls Bar
