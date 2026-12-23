@@ -81,6 +81,7 @@ class SearchStorage(private val context: Context) {
                 blankWallStyle = BlankWallStyle.fromLabel(j.optString("blankWallStyle", "Plain")),
                 defaultZoomPercent = j.optInt("defaultZoomPercent", 100),
                 desktopModeDefault = j.optBoolean("desktopModeDefault", false),
+                customUserAgent = j.optString("customUserAgent", ""),
                 javascriptEnabled = j.optBoolean("javascriptEnabled", true),
                 blockThirdPartyCookies = j.optBoolean("blockThirdPartyCookies", true),
                 autoPlayAllowed = j.optBoolean("autoPlayAllowed", false),
@@ -125,6 +126,7 @@ class SearchStorage(private val context: Context) {
             put("blankWallStyle", s.blankWallStyle.label)
             put("defaultZoomPercent", s.defaultZoomPercent)
             put("desktopModeDefault", s.desktopModeDefault)
+            put("customUserAgent", s.customUserAgent)
             put("javascriptEnabled", s.javascriptEnabled)
             put("blockThirdPartyCookies", s.blockThirdPartyCookies)
             put("autoPlayAllowed", s.autoPlayAllowed)

@@ -1028,6 +1028,17 @@ private fun SettingsPanel(
                 SettingSwitch("Request desktop site by default", s.desktopModeDefault) { v ->
                     state.updateSettings { it.copy(desktopModeDefault = v) }
                 }
+                var customUa by remember(s.customUserAgent) { mutableStateOf(s.customUserAgent) }
+                OutlinedTextField(
+                    value = customUa,
+                    onValueChange = {
+                        customUa = it
+                        state.updateSettings { st -> st.copy(customUserAgent = it) }
+                    },
+                    label = { Text("Custom User-Agent (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 SettingSwitch("Allow JavaScript", s.javascriptEnabled) { v ->
                     state.updateSettings { it.copy(javascriptEnabled = v) }
                 }
@@ -1163,7 +1174,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.21 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.22 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

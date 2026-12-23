@@ -281,7 +281,12 @@ fun WebViewPane(
                                 currentPageHost?.let { host ->
                                     val pref = state.getSitePref(host)
                                     view?.settings?.textZoom = pref.zoomPercent
-                                    view?.settings?.userAgentString = if (pref.desktopMode) DESKTOP_UA else null
+                                    val customUa = state.settings.customUserAgent.trim()
+                                    view?.settings?.userAgentString = when {
+                                        pref.desktopMode -> DESKTOP_UA
+                                        customUa.isNotEmpty() -> customUa
+                                        else -> null
+                                    }
                                 }
                                 state.extensions.filter { it.enabled && it.runAtStart && ExtensionsEngine.matches(it.matchPattern, url) }
                                     .forEach { ext ->

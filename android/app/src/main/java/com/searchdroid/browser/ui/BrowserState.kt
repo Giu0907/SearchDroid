@@ -306,6 +306,9 @@ class BrowserState(private val context: Context) {
         return runCatching { Uri.parse(rawUrl).host?.removePrefix("www.") ?: rawUrl }.getOrDefault(rawUrl)
     }
 
+    fun privacyHeaders(): Map<String, String> =
+        if (settings.sendsPrivacySignal) mapOf("Sec-GPC" to "1", "DNT" to "1") else emptyMap()
+
     fun navigate(input: String, tabId: String = focusedTab?.id ?: activeTabId) {
         val raw = input.trim()
         if (raw.isEmpty()) return
@@ -315,7 +318,7 @@ class BrowserState(private val context: Context) {
         if (idx >= 0) {
             tabs[idx] = tabs[idx].copy(url = clean, isSleeping = false)
             if (tabId == activeTabId) omniboxText = clean
-            webViews[tabId]?.loadUrl(clean)
+            webViews[tabId]?.loadUrl(clean, privacyHeaders())
             storage.saveTabs(tabs)
         }
     }

@@ -71,6 +71,7 @@ data class BrowserSettings(
     val blankWallStyle: BlankWallStyle = BlankWallStyle.PLAIN,
     val defaultZoomPercent: Int = 100,
     val desktopModeDefault: Boolean = false,
+    val customUserAgent: String = "",
     val javascriptEnabled: Boolean = true,
     val blockThirdPartyCookies: Boolean = true,
     val autoPlayAllowed: Boolean = false,
