@@ -698,6 +698,17 @@ class BrowserState(private val context: Context) {
         statusBanner = "History cleared"
     }
 
+    fun clearDownloads() {
+        downloads.clear()
+        storage.saveDownloads(downloads)
+        statusBanner = "Downloads list cleared"
+    }
+
+    fun removeDownload(id: String) {
+        downloads.removeAll { it.id == id }
+        storage.saveDownloads(downloads)
+    }
+
     fun importFromFileText(rawText: String, fileName: String): String {
         val summary = MacTransfer.detectAndImport(
             rawText = rawText,

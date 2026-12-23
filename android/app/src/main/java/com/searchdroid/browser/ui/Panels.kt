@@ -510,22 +510,52 @@ private fun HistoryPanel(state: BrowserState, onExportHistory: () -> Unit) {
 @Composable
 private fun DownloadsPanel(state: BrowserState) {
     val p = LocalSearchPalette.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var query by remember { mutableStateOf("") }
+    val filtered = state.downloads.filter {
+        query.isBlank() || it.fileName.contains(query, true) || it.url.contains(query, true)
+    }
     Column(modifier = Modifier.fillMaxSize()) {
-        PanelHeader("Downloads", onClose = { state.activePanel = ActivePanel.NONE })
-        if (state.downloads.isEmpty()) {
+        PanelHeader("Downloads", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = {
+                runCatching {
+                    ctx.startActivity(android.content.Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
+                }
+            }) { Text("Folder", color = p.ink, fontSize = 12.sp) }
+            TextButton(onClick = { state.clearDownloads() }) { Text("Clear", color = p.unsafe, fontSize = 12.sp) }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            placeholder = { Text("Search downloads") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        if (filtered.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No downloads yet", color = p.muted)
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-                items(state.downloads, key = { it.id }) { d ->
-                    Column(
+            LazyColumn(modifier = Modifier.weight(1f).padding(12.dp)) {
+                items(filtered, key = { it.id }) { d ->
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp, horizontal = 8.dp)
+                            .padding(vertical = 8.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(d.fileName, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("${d.status} · ${d.url}", color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(d.fileName, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${d.status} · ${d.url}", color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = {
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(d.url))
+                            state.statusBanner = "Download URL copied"
+                        }) { Text("Copy", color = p.muted, fontSize = 11.5.sp) }
+                        IconButton(onClick = { state.removeDownload(d.id) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = "Remove", tint = p.muted, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
@@ -1113,7 +1143,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.16 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.17 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
