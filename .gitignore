@@ -13,3 +13,9 @@ __pycache__/
 *.provisionprofile
 *.p12
 *.mobileprovision
+
+# Android
+android/.gradle/
+android/local.properties
+android/**/build/
+*.apk

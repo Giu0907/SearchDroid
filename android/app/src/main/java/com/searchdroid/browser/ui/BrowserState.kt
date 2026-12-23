@@ -1,0 +1,456 @@
+package com.searchdroid.browser.ui
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.webkit.WebView
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.searchdroid.browser.data.MacTransfer
+import com.searchdroid.browser.data.SearchStorage
+import com.searchdroid.browser.engine.Curtain
+import com.searchdroid.browser.engine.Shield
+import com.searchdroid.browser.model.*
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.UUID
+
+enum class ActivePanel {
+    NONE, TABS, BOOKMARKS, HISTORY, DOWNLOADS, PASSWORDS, HIDDEN_ELEMENTS, SETTINGS, READER
+}
+
+data class ReaderArticle(
+    val title: String,
+    val blocks: List<Pair<String, String>>
+)
+
+data class PendingCredentialPrompt(
+    val url: String,
+    val siteName: String,
+    val username: String,
+    val password: String
+)
+
+class BrowserState(private val context: Context) {
+    private val storage = SearchStorage(context)
+
+    var settings by mutableStateOf(storage.loadSettings())
+        private set
+
+    val profiles = mutableStateListOf<ProfileItem>().apply { addAll(storage.loadProfiles()) }
+    val spaces = mutableStateListOf<SpaceItem>().apply { addAll(storage.loadSpaces()) }
+    val tabs = mutableStateListOf<TabItem>().apply { addAll(storage.loadTabs()) }
+    val bookmarks = mutableStateListOf<BookmarkItem>().apply { addAll(storage.loadBookmarks()) }
+    val history = mutableStateListOf<HistoryEntry>().apply { addAll(storage.loadHistory()) }
+    val downloads = mutableStateListOf<DownloadItem>().apply { addAll(storage.loadDownloads()) }
+    val accounts = mutableStateListOf<SavedAccount>().apply { addAll(storage.loadAccounts()) }
+    val hiddenSelectors = mutableStateMapOf<String, List<String>>().apply { putAll(storage.loadHiddenSelectors()) }
+    val shieldAllowlist = mutableStateListOf<String>().apply { addAll(storage.loadShieldAllowlist()) }
+
+    var activeTabId by mutableStateOf(tabs.firstOrNull()?.id ?: "")
+    var splitTabId by mutableStateOf<String?>(null)
+    var focusedSplitIsSecondary by mutableStateOf(false)
+
+    var activePanel by mutableStateOf(ActivePanel.NONE)
+    var omniboxFocused by mutableStateOf(false)
+    var omniboxText by mutableStateOf("")
+    var findInPageVisible by mutableStateOf(false)
+    var findQuery by mutableStateOf("")
+    var elementPickerActive by mutableStateOf(false)
+    var readerArticle by mutableStateOf<ReaderArticle?>(null)
+    var pendingSaveCredential by mutableStateOf<PendingCredentialPrompt?>(null)
+    var statusBanner by mutableStateOf<String?>(null)
+    var pageProgress by mutableStateOf(0)
+    var blockedCountForTab by mutableStateOf(0)
+
+    // Lazy WebView pool: only allocated when a tab is actually visited
+    private val webViews = mutableMapOf<String, WebView>()
+
+    init {
+        Shield.updateCustomFilters(settings.customFilters, settings.usesCustomFilters)
+        if (tabs.isEmpty()) {
+            tabs.add(TabItem(spaceId = settings.activeSpaceId))
+            activeTabId = tabs.first().id
+        } else {
+            // Wake only the active tab
+            wakeTab(activeTabId)
+        }
+        omniboxText = activeTab?.url.orEmpty()
+    }
+
+    val activeTab: TabItem?
+        get() = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
+
+    val focusedTab: TabItem?
+        get() = if (splitTabId != null && focusedSplitIsSecondary) {
+            tabs.firstOrNull { it.id == splitTabId } ?: activeTab
+        } else activeTab
+
+    val activeSpace: SpaceItem
+        get() = spaces.firstOrNull { it.id == settings.activeSpaceId } ?: spaces.first()
+
+    val spaceTabs: List<TabItem>
+        get() = tabs.filter { it.spaceId == activeSpace.id }
+
+    fun getOrCreateWebView(tabId: String, factory: (String) -> WebView): WebView {
+        return webViews[tabId] ?: factory(tabId).also { webViews[tabId] = it }
+    }
+
+    fun getExistingWebView(tabId: String): WebView? = webViews[tabId]
+
+    fun wakeTab(tabId: String) {
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx >= 0 && tabs[idx].isSleeping) {
+            tabs[idx] = tabs[idx].copy(isSleeping = false, lastActiveMs = System.currentTimeMillis())
+        }
+    }
+
+    fun selectTab(tabId: String) {
+        activeTabId = tabId
+        wakeTab(tabId)
+        val tab = tabs.firstOrNull { it.id == tabId }
+        omniboxText = tab?.url.orEmpty()
+        blockedCountForTab = 0
+        activePanel = ActivePanel.NONE
+    }
+
+    fun newTab(url: String = "", isPrivate: Boolean = false, select: Boolean = true): TabItem {
+        val tab = TabItem(
+            url = url,
+            title = if (url.isEmpty()) (if (isPrivate) "Private Tab" else "New Tab") else url,
+            isPrivate = isPrivate,
+            spaceId = activeSpace.id,
+            isSleeping = !select
+        )
+        val insertIdx = if (settings.newTabAfterCurrent) {
+            val cur = tabs.indexOfFirst { it.id == activeTabId }
+            if (cur >= 0) cur + 1 else tabs.size
+        } else tabs.size
+        tabs.add(insertIdx, tab)
+        if (select) {
+            activeTabId = tab.id
+            omniboxText = url
+            activePanel = ActivePanel.NONE
+        }
+        storage.saveTabs(tabs)
+        return tab
+    }
+
+    fun closeTab(tabId: String) {
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx < 0) return
+        webViews.remove(tabId)?.destroy()
+        tabs.removeAt(idx)
+        if (splitTabId == tabId) splitTabId = null
+        if (tabs.isEmpty()) {
+            newTab()
+        } else if (activeTabId == tabId) {
+            val next = tabs.getOrNull(idx.coerceAtMost(tabs.lastIndex)) ?: tabs.first()
+            selectTab(next.id)
+        }
+        storage.saveTabs(tabs)
+    }
+
+    fun togglePin(tabId: String) {
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx >= 0) {
+            tabs[idx] = tabs[idx].copy(isPinned = !tabs[idx].isPinned)
+            storage.saveTabs(tabs)
+        }
+    }
+
+    fun toggleKeepAwake(tabId: String) {
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx >= 0) {
+            tabs[idx] = tabs[idx].copy(keepAwake = !tabs[idx].keepAwake)
+            storage.saveTabs(tabs)
+        }
+    }
+
+    fun toggleSplitWith(tabId: String) {
+        if (splitTabId == tabId) {
+            splitTabId = null
+        } else {
+            wakeTab(tabId)
+            splitTabId = tabId
+        }
+    }
+
+    fun navigate(input: String, tabId: String = focusedTab?.id ?: activeTabId) {
+        val raw = input.trim()
+        if (raw.isEmpty()) return
+        val resolved = resolveUrlOrSearch(raw)
+        val clean = if (settings.removesClickIDs) Shield.stripClickIds(resolved) else resolved
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx >= 0) {
+            tabs[idx] = tabs[idx].copy(url = clean, isSleeping = false)
+            if (tabId == activeTabId) omniboxText = clean
+            webViews[tabId]?.loadUrl(clean)
+            storage.saveTabs(tabs)
+        }
+    }
+
+    fun resolveUrlOrSearch(input: String): String {
+        if (input.startsWith("http://", true) || input.startsWith("https://", true) || input.startsWith("about:", true)) {
+            return input
+        }
+        if (!input.contains(" ") && input.contains(".") && !input.endsWith(".")) {
+            return "https://$input"
+        }
+        val encoded = URLEncoder.encode(input, "UTF-8")
+        return settings.searchEngine.searchUrlTemplate.replace("%s", encoded)
+    }
+
+    fun onPageMetaUpdated(tabId: String, url: String, title: String?) {
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx >= 0) {
+            val t = tabs[idx]
+            tabs[idx] = t.copy(
+                url = url,
+                title = title?.takeIf { it.isNotBlank() } ?: url,
+                lastActiveMs = System.currentTimeMillis()
+            )
+            if (tabId == activeTabId && !omniboxFocused) {
+                omniboxText = url
+            }
+            if (!t.isPrivate && url.startsWith("http")) {
+                recordHistory(url, title ?: url)
+            }
+            storage.saveTabs(tabs)
+        }
+    }
+
+    private fun recordHistory(url: String, title: String) {
+        val existingIdx = history.indexOfFirst { it.url == url }
+        if (existingIdx >= 0) {
+            val old = history[existingIdx]
+            history.removeAt(existingIdx)
+            history.add(0, old.copy(title = title.ifBlank { old.title }, visitsCount = old.visitsCount + 1, lastVisitedMs = System.currentTimeMillis()))
+        } else {
+            history.add(0, HistoryEntry(url = url, title = title, visitsCount = 1, lastVisitedMs = System.currentTimeMillis()))
+        }
+        storage.saveHistory(history)
+    }
+
+    fun toggleBookmarkForCurrent() {
+        val tab = focusedTab ?: return
+        if (tab.url.isBlank()) return
+        val existing = bookmarks.indexOfFirst { it.url == tab.url }
+        if (existing >= 0) {
+            bookmarks.removeAt(existing)
+            statusBanner = "Bookmark removed"
+        } else {
+            bookmarks.add(0, BookmarkItem(title = tab.title, url = tab.url, profileId = settings.activeProfileId))
+            statusBanner = "Bookmarked"
+        }
+        storage.saveBookmarks(bookmarks)
+    }
+
+    fun isBookmarked(url: String): Boolean = bookmarks.any { it.url == url }
+
+    fun toggleShieldForCurrentSite() {
+        val host = focusedTab?.url?.let { Uri.parse(it).host?.lowercase() } ?: return
+        if (shieldAllowlist.contains(host)) {
+            shieldAllowlist.remove(host)
+            statusBanner = "Shield enabled for $host"
+        } else {
+            shieldAllowlist.add(host)
+            statusBanner = "Shield paused for $host"
+        }
+        storage.saveShieldAllowlist(shieldAllowlist.toSet())
+        webViews[focusedTab?.id]?.reload()
+    }
+
+    fun addHiddenSelector(host: String, selector: String) {
+        val h = host.lowercase()
+        val list = hiddenSelectors[h].orEmpty().toMutableList()
+        if (!list.contains(selector)) {
+            list.add(selector)
+            hiddenSelectors[h] = list
+            storage.saveHiddenSelectors(hiddenSelectors.toMap())
+        }
+        elementPickerActive = false
+        statusBanner = "Element hidden on $h"
+    }
+
+    fun removeHiddenSelector(host: String, selector: String) {
+        val h = host.lowercase()
+        val list = hiddenSelectors[h].orEmpty().filterNot { it == selector }
+        if (list.isEmpty()) hiddenSelectors.remove(h) else hiddenSelectors[h] = list
+        storage.saveHiddenSelectors(hiddenSelectors.toMap())
+        webViews[focusedTab?.id]?.reload()
+    }
+
+    fun toggleElementPicker() {
+        val wv = webViews[focusedTab?.id] ?: return
+        if (elementPickerActive) {
+            wv.evaluateJavascript("window.__searchDroidStopPicker && window.__searchDroidStopPicker();", null)
+            elementPickerActive = false
+        } else {
+            wv.evaluateJavascript(Curtain.ENABLE_ELEMENT_PICKER_JS, null)
+            elementPickerActive = true
+            statusBanner = "Tap any element to hide it forever"
+        }
+    }
+
+    fun openReaderMode() {
+        val wv = webViews[focusedTab?.id] ?: return
+        wv.evaluateJavascript(Curtain.EXTRACT_READER_JS) { raw ->
+            try {
+                // evaluateJavascript returns a JSON-encoded string
+                val unescaped = if (raw.startsWith("\"") && raw.endsWith("\"")) {
+                    JSONObject("{\"v\":$raw}").getString("v")
+                } else raw
+                val obj = JSONObject(unescaped)
+                val title = obj.optString("title", focusedTab?.title ?: "Article")
+                val arr = obj.optJSONArray("blocks")
+                val blocks = mutableListOf<Pair<String, String>>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val b = arr.getJSONObject(i)
+                        blocks.add(b.optString("tag", "p") to b.optString("text", ""))
+                    }
+                }
+                readerArticle = ReaderArticle(title, blocks)
+                activePanel = ActivePanel.READER
+            } catch (_: Exception) {
+                statusBanner = "Couldn't extract article for Reading Mode"
+            }
+        }
+    }
+
+    fun startDownload(url: String, userAgent: String?, contentDisposition: String?, mimeType: String?) {
+        try {
+            val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(fileName)
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                userAgent?.let { addRequestHeader("User-Agent", it) }
+            }
+            val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            dm.enqueue(request)
+            downloads.add(0, DownloadItem(fileName = fileName, url = url, mimeType = mimeType.orEmpty(), status = "Downloading"))
+            storage.saveDownloads(downloads)
+            statusBanner = "Downloading $fileName"
+        } catch (e: Exception) {
+            statusBanner = "Download failed: ${e.message}"
+        }
+    }
+
+    fun saveCredential(prompt: PendingCredentialPrompt) {
+        val existingIdx = accounts.indexOfFirst { it.url == prompt.url && it.username == prompt.username }
+        val item = SavedAccount(
+            siteName = prompt.siteName,
+            url = prompt.url,
+            username = prompt.username,
+            password = prompt.password
+        )
+        if (existingIdx >= 0) accounts[existingIdx] = item else accounts.add(0, item)
+        storage.saveAccounts(accounts)
+        pendingSaveCredential = null
+        statusBanner = "Password saved in Vault"
+    }
+
+    fun autofillAccount(account: SavedAccount) {
+        val wv = webViews[focusedTab?.id] ?: return
+        wv.evaluateJavascript(Curtain.buildAutofillJs(account.username, account.password), null)
+        activePanel = ActivePanel.NONE
+        statusBanner = "Filled ${account.username}"
+    }
+
+    fun updateSettings(transform: (BrowserSettings) -> BrowserSettings) {
+        settings = transform(settings)
+        Shield.updateCustomFilters(settings.customFilters, settings.usesCustomFilters)
+        storage.saveSettings(settings)
+    }
+
+    fun selectSpace(spaceId: String) {
+        updateSettings { it.copy(activeSpaceId = spaceId) }
+        val firstTab = tabs.firstOrNull { it.spaceId == spaceId }
+        if (firstTab != null) {
+            selectTab(firstTab.id)
+        } else {
+            newTab()
+        }
+    }
+
+    fun addSpace(name: String, colour: Int) {
+        val space = SpaceItem(id = UUID.randomUUID().toString(), name = name, colour = colour, profileId = settings.activeProfileId)
+        spaces.add(space)
+        storage.saveSpaces(spaces)
+        selectSpace(space.id)
+    }
+
+    fun clearHistory() {
+        history.clear()
+        storage.saveHistory(history)
+        statusBanner = "History cleared"
+    }
+
+    fun importFromFileText(rawText: String, fileName: String): String {
+        val summary = MacTransfer.detectAndImport(
+            rawText = rawText,
+            fileName = fileName,
+            currentSettings = settings,
+            currentProfiles = profiles,
+            currentSpaces = spaces,
+            currentTabs = tabs,
+            currentBookmarks = bookmarks,
+            currentHistory = history,
+            currentHidden = hiddenSelectors,
+            currentAccounts = accounts
+        ) { newSettings, newProfiles, newSpaces, newTabs, newBookmarks, newHistory, newHidden, newAccounts ->
+            newSettings?.let { updateSettings { _ -> it } }
+            newProfiles?.let {
+                profiles.clear(); profiles.addAll(it); storage.saveProfiles(profiles)
+            }
+            newSpaces?.let {
+                spaces.clear(); spaces.addAll(it); storage.saveSpaces(spaces)
+            }
+            newTabs?.let {
+                tabs.clear(); tabs.addAll(it); storage.saveTabs(tabs)
+                if (tabs.isNotEmpty()) selectTab(tabs.first().id)
+            }
+            newBookmarks?.let {
+                bookmarks.clear(); bookmarks.addAll(it); storage.saveBookmarks(bookmarks)
+            }
+            newHistory?.let {
+                history.clear(); history.addAll(it); storage.saveHistory(history)
+            }
+            newHidden?.let {
+                hiddenSelectors.clear(); hiddenSelectors.putAll(it); storage.saveHiddenSelectors(hiddenSelectors)
+            }
+            newAccounts?.let {
+                accounts.clear(); accounts.addAll(it); storage.saveAccounts(accounts)
+            }
+        }
+        statusBanner = summary.description
+        return summary.description
+    }
+
+    fun exportBackupJson(): String = MacTransfer.exportFullBackupJson(
+        settings = settings,
+        profiles = profiles,
+        spaces = spaces,
+        tabs = tabs,
+        bookmarks = bookmarks,
+        history = history,
+        hidden = hiddenSelectors,
+        accounts = accounts
+    )
+
+    fun goBack() = webViews[focusedTab?.id]?.takeIf { it.canGoBack() }?.goBack()
+    fun goForward() = webViews[focusedTab?.id]?.takeIf { it.canGoForward() }?.goForward()
+    fun reload() = webViews[focusedTab?.id]?.reload()
+    fun findNext(query: String, forward: Boolean = true) {
+        val wv = webViews[focusedTab?.id] ?: return
+        if (query.isBlank()) wv.clearMatches() else wv.findAllAsync(query)
+        wv.findNext(forward)
+    }
+    fun clearFind() = webViews[focusedTab?.id]?.clearMatches()
+}

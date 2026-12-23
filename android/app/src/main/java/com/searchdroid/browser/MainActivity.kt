@@ -1,0 +1,83 @@
+package com.searchdroid.browser
+
+import android.app.PictureInPictureParams
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Rational
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import com.searchdroid.browser.ui.BrowserScreen
+import com.searchdroid.browser.ui.BrowserState
+import com.searchdroid.browser.ui.SearchTheme
+
+class MainActivity : ComponentActivity() {
+
+    private lateinit var browserState: BrowserState
+
+    private val importFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val text = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val name = uri.lastPathSegment ?: "import.json"
+                browserState.importFromFileText(text, name)
+            } catch (e: Exception) {
+                browserState.statusBanner = "Import failed: ${e.message}"
+            }
+        }
+    }
+
+    private val exportBackupLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = browserState.exportBackupJson()
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                browserState.statusBanner = "Backup exported"
+            } catch (e: Exception) {
+                browserState.statusBanner = "Export failed: ${e.message}"
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        browserState = BrowserState(applicationContext)
+        handleIntentUrl(intent)
+
+        setContent {
+            SearchTheme(lookMode = browserState.settings.look) {
+                BrowserScreen(
+                    state = browserState,
+                    onEnterPiP = { triggerPiP() },
+                    onPickImportFile = { importFileLauncher.launch(arrayOf("*/*")) },
+                    onExportBackup = { exportBackupLauncher.launch("SearchDroid-Backup.json") }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntentUrl(intent)
+    }
+
+    private fun handleIntentUrl(intent: Intent?) {
+        val url = intent?.dataString ?: return
+        if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
+            browserState.newTab(url = url)
+        }
+    }
+
+    private fun triggerPiP() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build()
+            enterPictureInPictureMode(params)
+        }
+    }
+}

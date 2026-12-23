@@ -1,0 +1,149 @@
+package com.searchdroid.browser.ui
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import com.searchdroid.browser.engine.Curtain
+import com.searchdroid.browser.engine.Shield
+import com.searchdroid.browser.model.TabItem
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun WebViewPane(
+    tab: TabItem,
+    state: BrowserState,
+    modifier: Modifier = Modifier
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            state.getOrCreateWebView(tab.id) {
+                WebView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = !tab.isPrivate
+                        databaseEnabled = !tab.isPrivate
+                        loadWithOverviewMode = true
+                        useWideViewPort = true
+                        builtInZoomControls = true
+                        displayZoomControls = false
+                        mediaPlaybackRequiresUserGesture = false
+                        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    }
+                    CookieManager.getInstance().setAcceptCookie(!tab.isPrivate)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+
+                    addJavascriptInterface(object {
+                        @JavascriptInterface
+                        fun onElementPicked(selector: String) {
+                            val host = Uri.parse(url ?: "").host ?: return
+                            post { state.addHiddenSelector(host, selector) }
+                        }
+
+                        @JavascriptInterface
+                        fun onCredentialsSubmitted(pageUrl: String, siteTitle: String, username: String, password: String) {
+                            if (tab.isPrivate || password.isBlank()) return
+                            post {
+                                state.pendingSaveCredential = PendingCredentialPrompt(
+                                    url = pageUrl,
+                                    siteName = siteTitle.ifBlank { Uri.parse(pageUrl).host ?: pageUrl },
+                                    username = username,
+                                    password = password
+                                )
+                            }
+                        }
+                    }, "SearchDroidBridge")
+
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                            if (tab.id == state.activeTabId) {
+                                state.pageProgress = newProgress
+                            }
+                        }
+
+                        override fun onReceivedTitle(view: WebView?, title: String?) {
+                            val u = view?.url ?: return
+                            state.onPageMetaUpdated(tab.id, u, title)
+                        }
+                    }
+
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): WebResourceResponse? {
+                            val reqUrl = request?.url?.toString() ?: return null
+                            val pageHost = view?.url?.let { Uri.parse(it).host }
+                            if (Shield.shouldBlock(reqUrl, pageHost, state.settings.blocksAdsAndTrackers, state.shieldAllowlist.toSet())) {
+                                post { if (tab.id == state.activeTabId) state.blockedCountForTab++ }
+                                return Shield.emptyBlockedResponse()
+                            }
+                            return null
+                        }
+
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView?,
+                            request: WebResourceRequest?
+                        ): Boolean {
+                            val reqUrl = request?.url?.toString() ?: return false
+                            if (state.settings.removesClickIDs) {
+                                val stripped = Shield.stripClickIds(reqUrl)
+                                if (stripped != reqUrl) {
+                                    view?.loadUrl(stripped)
+                                    return true
+                                }
+                            }
+                            return false
+                        }
+
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            if (url != null) state.onPageMetaUpdated(tab.id, url, view?.title)
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            if (url == null || view == null) return
+                            state.onPageMetaUpdated(tab.id, url, view.title)
+                            val host = Uri.parse(url).host?.lowercase()
+                            if (host != null) {
+                                val selectors = state.hiddenSelectors[host].orEmpty()
+                                if (selectors.isNotEmpty()) {
+                                    view.evaluateJavascript(Curtain.buildHideStylesheetJs(selectors), null)
+                                }
+                            }
+                            view.evaluateJavascript(Curtain.PASSWORD_HOOK_JS, null)
+                        }
+                    }
+
+                    setDownloadListener { dlUrl, userAgent, contentDisposition, mimeType, _ ->
+                        state.startDownload(dlUrl, userAgent, contentDisposition, mimeType)
+                    }
+
+                    if (tab.url.isNotBlank()) {
+                        loadUrl(tab.url)
+                    }
+                }
+            }
+        },
+        update = { wv ->
+            if (tab.url.isNotBlank() && wv.url == null) {
+                wv.loadUrl(tab.url)
+            }
+        }
+    )
+}
