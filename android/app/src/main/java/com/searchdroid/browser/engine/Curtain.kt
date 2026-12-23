@@ -1,6 +1,6 @@
 package com.searchdroid.browser.engine
 
-import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Curtain (Element Hider), Reading Mode extractor, and Password/Autofill JS bridges.
@@ -132,8 +132,8 @@ object Curtain {
     """.trimIndent()
 
     fun buildAutofillJs(username: String, password: String): String {
-        val u = JSONArray.quote(username)
-        val p = JSONArray.quote(password)
+        val u = JSONObject.quote(username)
+        val p = JSONObject.quote(password)
         return """
             (function() {
                 var pass = document.querySelector('input[type="password"]');

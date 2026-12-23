@@ -1,0 +1,70 @@
+package com.searchdroid.browser.engine
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ShieldTest {
+
+    @Test
+    fun blocksKnownThirdPartyTrackers() {
+        assertTrue(
+            Shield.shouldBlock(
+                requestUrl = "https://www.google-analytics.com/analytics.js",
+                pageHost = "example.com",
+                shieldEnabled = true,
+                allowlistedHosts = emptySet()
+            )
+        )
+        assertTrue(
+            Shield.shouldBlock(
+                requestUrl = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
+                pageHost = "news.ycombinator.com",
+                shieldEnabled = true,
+                allowlistedHosts = emptySet()
+            )
+        )
+    }
+
+    @Test
+    fun allowsFirstPartyAndAllowlistedSites() {
+        assertFalse(
+            Shield.shouldBlock(
+                requestUrl = "https://cdn.example.com/app.js",
+                pageHost = "example.com",
+                shieldEnabled = true,
+                allowlistedHosts = emptySet()
+            )
+        )
+        assertFalse(
+            Shield.shouldBlock(
+                requestUrl = "https://www.google-analytics.com/analytics.js",
+                pageHost = "example.com",
+                shieldEnabled = true,
+                allowlistedHosts = setOf("example.com")
+            )
+        )
+    }
+
+    @Test
+    fun appliesCustomFilters() {
+        Shield.updateCustomFilters("||tracker.custom.test^\n! comment\n/banner-ad/", enabled = true)
+        assertTrue(
+            Shield.shouldBlock(
+                requestUrl = "https://sub.tracker.custom.test/pixel.gif",
+                pageHost = "example.com",
+                shieldEnabled = true,
+                allowlistedHosts = emptySet()
+            )
+        )
+        assertTrue(
+            Shield.shouldBlock(
+                requestUrl = "https://cdn.other.com/banner-ad/1.png",
+                pageHost = "example.com",
+                shieldEnabled = true,
+                allowlistedHosts = emptySet()
+            )
+        )
+        Shield.updateCustomFilters("", enabled = false)
+    }
+}
