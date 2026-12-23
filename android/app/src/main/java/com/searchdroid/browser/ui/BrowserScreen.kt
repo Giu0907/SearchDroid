@@ -678,6 +678,35 @@ fun BrowserScreen(
             }
         )
     }
+
+    state.imageContextUrl?.let { imgUrl ->
+        AlertDialog(
+            onDismissRequest = { state.imageContextUrl = null },
+            title = { Text("Image") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(imgUrl, color = p.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(6.dp))
+                    TextButton(onClick = {
+                        state.startDownload(imgUrl, null, null, "image/*")
+                        state.imageContextUrl = null
+                    }) { Text("Save Image", color = p.ink) }
+                    TextButton(onClick = {
+                        state.newTab(url = imgUrl, select = true)
+                        state.imageContextUrl = null
+                    }) { Text("Open Image in New Tab", color = p.ink) }
+                    TextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(imgUrl))
+                        state.statusBanner = "Image URL copied"
+                        state.imageContextUrl = null
+                    }) { Text("Copy Image URL", color = p.ink) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { state.imageContextUrl = null }) { Text("Close", color = p.muted) }
+            }
+        )
+    }
 }
 
 @Composable

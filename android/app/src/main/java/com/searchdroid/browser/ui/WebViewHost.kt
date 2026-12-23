@@ -341,15 +341,19 @@ fun WebViewPane(
                         state.startDownload(dlUrl, userAgent, contentDisposition, mimeType)
                     }
 
-                    // Link Peek on long-press of a hyperlink
+                    // Link Peek & Image Context Menu on long-press
                     setOnLongClickListener {
                         val hit = hitTestResult
-                        if (hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) {
-                            val link = hit.extra
-                            if (!link.isNullOrBlank() && link.startsWith("http", true)) {
-                                state.peekUrl = link
-                                return@setOnLongClickListener true
-                            }
+                        val extra = hit.extra
+                        if (hit.type == WebView.HitTestResult.IMAGE_TYPE && !extra.isNullOrBlank() && extra.startsWith("http", true)) {
+                            state.imageContextUrl = extra
+                            return@setOnLongClickListener true
+                        }
+                        if ((hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) &&
+                            !extra.isNullOrBlank() && extra.startsWith("http", true)
+                        ) {
+                            state.peekUrl = extra
+                            return@setOnLongClickListener true
                         }
                         false
                     }

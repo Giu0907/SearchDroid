@@ -86,6 +86,7 @@ class BrowserState(private val context: Context) {
     var activePanel by mutableStateOf(ActivePanel.NONE)
     var siteCardVisible by mutableStateOf(false)
     var peekUrl by mutableStateOf<String?>(null)
+    var imageContextUrl by mutableStateOf<String?>(null)
     var omniboxFocused by mutableStateOf(false)
     var omniboxText by mutableStateOf("")
     var findInPageVisible by mutableStateOf(false)
