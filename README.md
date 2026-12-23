@@ -2,7 +2,15 @@
 
 ## SearchDroid for Android
 
-A lightweight, fast Android port of **Search** in Kotlin + Jetpack Compose + Android `WebView` (`android/`), preserving Search's exact minimalist palette, single omnibox, lazy tab sleeping, Spaces, Split View, Ad & Tracker Shield, Element Hider (Curtain), Reading Mode, Picture-in-Picture, Encrypted Passwords Vault, and **Mac → Android Transfer**.
+A lightweight, fast Android port of **Search** in Kotlin + Jetpack Compose + Android `WebView` (`android/`).
+
+**[Download Latest APK →](https://github.com/Giu0907/SearchDroid/releases/latest)**
+
+### Key Features
+- **Exact Mac Search Design**: monochrome Light/Dark/System palette (`Design.swift`), official `Subtract.svg` icon, zero-flash dark launch theme, compact domain-only omnibox (top or bottom), Bookmarks Bar, Blank Tab Wall.
+- **Fast & Lightweight**: lazy WebView instantiation, automatic background Tab Sleep (`5m`/`15m`/`30m`/`60m`), Spaces & Profiles, Pinned tabs, Tab Groups, Split View, Private Tabs, Searchable Tabs (`⌘K`), Link Peek, Fullscreen HTML5 Video, `target="_blank"` handling.
+- **Privacy, Shield & Extensions**: network-level Ad & Tracker blocker + remote EasyList/hosts filter subscriptions, click-ID stripping, GPC (`navigator.globalPrivacyControl`), Element Hider (`Curtain`), Site Card (per-site Shield/Zoom/Desktop/Data Wipe), SSL & Site Permission prompts, Encrypted Passwords Vault (CSV import/export), Userscripts / Extensions Engine (`@match` JS/CSS).
+- **Productivity & Tools**: Live Search Suggestions, Quick Search Bangs (`!yt`, `!w`, `!gh`, `!ddg`, `!g`, `!b`), Custom Search Engine URL, Reading Mode (Sans/Serif + Auto/Light/Sepia/Dark), PiP, Find in Page, Paste & Go, Print / Save as PDF, Bookmark Folders, Downloads Manager, DevTools Console + View Page Source.
 
 | Home (Light) | Page | Tabs & Spaces (Dark) | Settings & Mac Import (Dark) |
 |---|---|---|---|
