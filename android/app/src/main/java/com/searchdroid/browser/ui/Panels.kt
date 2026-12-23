@@ -1391,7 +1391,7 @@ private fun SettingsPanel(
                 ) {
                     Text("Show Welcome Overview", color = p.ink)
                 }
-                Text("SearchDroid v1.1.0 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.1.1 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

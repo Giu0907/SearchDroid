@@ -8,6 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -203,25 +208,50 @@ fun BrowserScreen(
                         if (shownText.isEmpty()) {
                             Text("Search or enter address", color = p.muted, fontSize = 13.5.sp, maxLines = 1)
                         }
+                        val submitOmnibox: (String) -> Unit = { rawQuery ->
+                            val query = rawQuery.trim()
+                            if (query.isNotEmpty()) {
+                                state.navigate(query)
+                            }
+                            focusManager.clearFocus()
+                        }
                         BasicTextField(
                             value = shownText,
-                            onValueChange = { state.omniboxText = it },
+                            onValueChange = { incoming ->
+                                if (incoming.contains('\n') || incoming.contains('\r')) {
+                                    val cleaned = incoming.replace("\r", "").replace("\n", "")
+                                    state.omniboxText = cleaned
+                                    submitOmnibox(cleaned)
+                                } else {
+                                    state.omniboxText = incoming
+                                }
+                            },
                             singleLine = true,
                             textStyle = TextStyle(color = p.ink, fontSize = 13.5.sp),
                             cursorBrush = SolidColor(p.ink),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                            keyboardActions = KeyboardActions(onGo = {
-                                focusManager.clearFocus()
-                                state.navigate(state.omniboxText)
-                            }),
+                            keyboardActions = KeyboardActions(
+                                onGo = { submitOmnibox(state.omniboxText) },
+                                onSearch = { submitOmnibox(state.omniboxText) },
+                                onDone = { submitOmnibox(state.omniboxText) },
+                                onSend = { submitOmnibox(state.omniboxText) }
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onPreviewKeyEvent { ev ->
+                                    if (ev.type == KeyEventType.KeyUp && (ev.key == Key.Enter || ev.key == Key.NumPadEnter)) {
+                                        submitOmnibox(state.omniboxText)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
                                 .onFocusChanged { f ->
                                     state.omniboxFocused = f.isFocused
                                     if (f.isFocused && state.omniboxText.isBlank() && currentUrl.isNotBlank()) {
                                         state.omniboxText = currentUrl
                                     } else if (!f.isFocused) {
-                                        state.omniboxText = currentUrl
+                                        state.omniboxText = state.focusedTab?.url.orEmpty()
                                     }
                                 }
                         )
