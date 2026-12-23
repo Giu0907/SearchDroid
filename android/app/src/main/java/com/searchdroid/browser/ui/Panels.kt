@@ -730,8 +730,7 @@ private fun ReaderPanel(state: BrowserState) {
     var ttsReady by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
     val tts = remember(context) {
-        var engine: TextToSpeech? = null
-        engine = TextToSpeech(context.applicationContext) { status ->
+        val engine = TextToSpeech(context.applicationContext) { status ->
             ttsReady = (status == TextToSpeech.SUCCESS)
         }
         engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -1241,7 +1240,7 @@ private fun SettingsPanel(
                 HorizontalDivider(color = p.hairline)
             }
 
-            if (matches("shield", "privacy", "ad", "tracker", "filter", "cookies", "clear", "password")) {
+            if (matches("shield", "privacy", "ad", "tracker", "filter", "cookies", "clear", "password", "allowlist")) {
                 Text("Shield, Privacy & Passwords", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 SettingSwitch("Block ads and trackers", s.blocksAdsAndTrackers) { v ->
                     state.updateSettings { it.copy(blocksAdsAndTrackers = v) }
@@ -1297,6 +1296,44 @@ private fun SettingsPanel(
                         }
                     }
                 }
+                Text("Shield Paused Sites (${state.shieldAllowlist.size})", color = p.muted, fontSize = 13.sp)
+                var allowHostInput by remember { mutableStateOf("") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = allowHostInput,
+                        onValueChange = { allowHostInput = it },
+                        placeholder = { Text("example.com") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            state.addShieldAllowlistHost(allowHostInput)
+                            allowHostInput = ""
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.ground),
+                        shape = RoundedCornerShape(8.dp)
+                    ) { Text("Pause") }
+                }
+                if (state.shieldAllowlist.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.shieldAllowlist.toList().sorted().forEach { host ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(p.wash)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(host, color = p.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { state.removeShieldAllowlistHost(host) }) {
+                                    Text("Re-enable", color = p.ink, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
                 Text("Clear Browsing Data", color = p.muted, fontSize = 13.sp)
                 SettingSwitch("History", clearHist) { clearHist = it }
                 SettingSwitch("Cookies", clearCookies) { clearCookies = it }
@@ -1318,7 +1355,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.33 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.34 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

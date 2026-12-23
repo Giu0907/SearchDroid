@@ -468,6 +468,31 @@ class BrowserState(private val context: Context) {
         webViews[focusedTab?.id]?.reload()
     }
 
+    fun addShieldAllowlistHost(raw: String) {
+        val cleaned = raw.trim().lowercase()
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .substringBefore("/")
+            .substringBefore(":")
+            .trim()
+        if (cleaned.isBlank() || !cleaned.contains(".")) {
+            statusBanner = "Enter a valid domain (e.g. example.com)"
+            return
+        }
+        if (!shieldAllowlist.contains(cleaned)) {
+            shieldAllowlist.add(cleaned)
+            storage.saveShieldAllowlist(shieldAllowlist.toSet())
+            statusBanner = "Shield paused for $cleaned"
+        }
+    }
+
+    fun removeShieldAllowlistHost(host: String) {
+        if (shieldAllowlist.remove(host)) {
+            storage.saveShieldAllowlist(shieldAllowlist.toSet())
+            statusBanner = "Shield re-enabled for $host"
+        }
+    }
+
     fun addHiddenSelector(host: String, selector: String) {
         val h = host.lowercase()
         val list = hiddenSelectors[h].orEmpty().toMutableList()
