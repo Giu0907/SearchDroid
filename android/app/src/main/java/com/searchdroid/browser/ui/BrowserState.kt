@@ -171,6 +171,14 @@ class BrowserState(private val context: Context) {
         activePanel = ActivePanel.NONE
     }
 
+    fun switchAdjacentTab(delta: Int) {
+        val list = spaceTabs
+        if (list.size <= 1) return
+        val cur = list.indexOfFirst { it.id == activeTabId }.coerceAtLeast(0)
+        val nextIdx = (cur + delta + list.size) % list.size
+        selectTab(list[nextIdx].id)
+    }
+
     fun newTab(url: String = "", isPrivate: Boolean = false, select: Boolean = true): TabItem {
         val tab = TabItem(
             url = url,
