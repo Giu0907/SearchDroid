@@ -503,24 +503,51 @@ private fun HistoryPanel(state: BrowserState, onExportHistory: () -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
         )
+        val now = System.currentTimeMillis()
+        val dayMs = 86_400_000L
+        val startOfToday = now - (now % dayMs)
+        val grouped = filtered.take(300).groupBy { h ->
+            when {
+                h.lastVisitedMs >= startOfToday -> "Today"
+                h.lastVisitedMs >= startOfToday - dayMs -> "Yesterday"
+                else -> "Earlier"
+            }
+        }
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            items(filtered.take(300), key = { it.url }) { h ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            state.navigate(h.url)
-                            state.activePanel = ActivePanel.NONE
-                        }
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(h.title.ifBlank { h.url }, color = p.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(h.url, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            listOf("Today", "Yesterday", "Earlier").forEach { section ->
+                val list = grouped[section].orEmpty()
+                if (list.isNotEmpty()) {
+                    item(key = "sec-$section") {
+                        Text(
+                            section,
+                            color = p.muted,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 4.dp)
+                        )
                     }
-                    Text("${h.visitsCount}×", color = p.muted, fontSize = 11.sp)
+                    items(list, key = { it.url }) { h ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    state.navigate(h.url)
+                                    state.activePanel = ActivePanel.NONE
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(h.title.ifBlank { h.url }, color = p.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(h.url, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text("${h.visitsCount}×", color = p.muted, fontSize = 11.sp)
+                            IconButton(onClick = { state.deleteHistoryEntry(h.url) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Default.Close, contentDescription = "Delete", tint = p.muted, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1174,7 +1201,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.23 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.24 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

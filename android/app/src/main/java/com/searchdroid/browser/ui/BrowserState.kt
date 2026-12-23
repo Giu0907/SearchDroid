@@ -735,6 +735,11 @@ class BrowserState(private val context: Context) {
         statusBanner = "History cleared"
     }
 
+    fun deleteHistoryEntry(url: String) {
+        history.removeAll { it.url == url }
+        storage.saveHistory(history)
+    }
+
     fun clearDownloads() {
         downloads.clear()
         storage.saveDownloads(downloads)
