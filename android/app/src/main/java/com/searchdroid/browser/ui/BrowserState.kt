@@ -732,6 +732,8 @@ class BrowserState(private val context: Context) {
 
     fun exportSpacesJson(): String = MacTransfer.exportSpacesJson(profiles, spaces, tabs)
 
+    fun exportPasswordsCsv(): String = MacTransfer.exportPasswordsCsv(accounts)
+
     fun goBack() = webViews[focusedTab?.id]?.takeIf { it.canGoBack() }?.goBack()
     fun goForward() = webViews[focusedTab?.id]?.takeIf { it.canGoForward() }?.goForward()
     fun reload() = webViews[focusedTab?.id]?.reload()

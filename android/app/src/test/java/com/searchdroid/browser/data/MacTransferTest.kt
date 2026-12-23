@@ -157,5 +157,11 @@ class MacTransferTest {
         )
         assertTrue(spJson.contains("\"format\": \"search-spaces\""))
         assertTrue(spJson.contains("https://github.com"))
+
+        val csvOut = MacTransfer.exportPasswordsCsv(
+            listOf(com.searchdroid.browser.model.SavedAccount(siteName = "GitHub", url = "https://github.com", username = "Giu0907", password = "p,w"))
+        )
+        assertTrue(csvOut.contains("name,url,username,password"))
+        assertTrue(csvOut.contains("\"p,w\""))
     }
 }

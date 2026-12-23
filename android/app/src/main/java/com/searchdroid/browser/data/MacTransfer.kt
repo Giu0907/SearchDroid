@@ -426,6 +426,18 @@ object MacTransfer {
         return root.toString(2)
     }
 
+    fun exportPasswordsCsv(accounts: List<SavedAccount>): String {
+        fun esc(v: String): String = if (v.contains(',') || v.contains('"') || v.contains('\n')) {
+            "\"${v.replace("\"", "\"\"")}\""
+        } else v
+        val sb = StringBuilder()
+        sb.appendLine("name,url,username,password")
+        accounts.forEach { a ->
+            sb.appendLine("${esc(a.siteName)},${esc(a.url)},${esc(a.username)},${esc(a.password)}")
+        }
+        return sb.toString()
+    }
+
     private fun importFullBackup(
         root: JSONObject,
         onApply: (

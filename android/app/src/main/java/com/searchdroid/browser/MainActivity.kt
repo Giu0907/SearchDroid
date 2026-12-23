@@ -89,6 +89,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val exportSpacesLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = browserState.exportSpacesJson()
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                browserState.statusBanner = "Spaces exported"
+            } catch (e: Exception) {
+                browserState.statusBanner = "Export failed: ${e.message}"
+            }
+        }
+    }
+
+    private val exportPasswordsLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val csv = browserState.exportPasswordsCsv()
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(csv) }
+                browserState.statusBanner = "Passwords exported"
+            } catch (e: Exception) {
+                browserState.statusBanner = "Export failed: ${e.message}"
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         browserState = BrowserState(applicationContext)
@@ -129,7 +153,9 @@ class MainActivity : ComponentActivity() {
                     onPickImportFile = { importFileLauncher.launch(arrayOf("*/*")) },
                     onExportBackup = { exportBackupLauncher.launch("SearchDroid-Backup.json") },
                     onExportBookmarks = { exportBookmarksLauncher.launch("Search Bookmarks.html") },
-                    onExportHistory = { exportHistoryLauncher.launch("History.json") }
+                    onExportHistory = { exportHistoryLauncher.launch("History.json") },
+                    onExportSpaces = { exportSpacesLauncher.launch("Search Spaces.json") },
+                    onExportPasswords = { exportPasswordsLauncher.launch("Search Passwords.csv") }
                 )
             }
         }

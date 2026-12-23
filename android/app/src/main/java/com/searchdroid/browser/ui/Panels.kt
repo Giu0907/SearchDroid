@@ -37,6 +37,8 @@ fun SearchPanelHost(
     onExportBackup: () -> Unit,
     onExportBookmarks: () -> Unit,
     onExportHistory: () -> Unit,
+    onExportSpaces: () -> Unit,
+    onExportPasswords: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = LocalSearchPalette.current
@@ -48,11 +50,11 @@ fun SearchPanelHost(
             .background(p.ground)
     ) {
         when (state.activePanel) {
-            ActivePanel.TABS -> TabsPanel(state)
+            ActivePanel.TABS -> TabsPanel(state, onExportSpaces)
             ActivePanel.BOOKMARKS -> BookmarksPanel(state, onExportBookmarks)
             ActivePanel.HISTORY -> HistoryPanel(state, onExportHistory)
             ActivePanel.DOWNLOADS -> DownloadsPanel(state)
-            ActivePanel.PASSWORDS -> PasswordsPanel(state, onPickImportFile)
+            ActivePanel.PASSWORDS -> PasswordsPanel(state, onPickImportFile, onExportPasswords)
             ActivePanel.HIDDEN_ELEMENTS -> HiddenElementsPanel(state)
             ActivePanel.EXTENSIONS -> ExtensionsPanel(state)
             ActivePanel.DEVTOOLS -> DevToolsPanel(state)
@@ -82,7 +84,7 @@ private fun PanelHeader(title: String, onClose: () -> Unit, trailing: @Composabl
 }
 
 @Composable
-private fun TabsPanel(state: BrowserState) {
+private fun TabsPanel(state: BrowserState, onExportSpaces: () -> Unit) {
     val p = LocalSearchPalette.current
     var showNewSpaceDialog by remember { mutableStateOf(false) }
     var editingSpace by remember { mutableStateOf<SpaceItem?>(null) }
@@ -91,6 +93,9 @@ private fun TabsPanel(state: BrowserState) {
 
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Tabs · ${state.activeSpace.name}", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = onExportSpaces) {
+                Text("Export", color = p.muted, fontSize = 12.sp)
+            }
             TextButton(onClick = { editingSpace = state.activeSpace }) {
                 Text("Edit", color = p.muted, fontSize = 13.sp)
             }
@@ -529,7 +534,7 @@ private fun DownloadsPanel(state: BrowserState) {
 }
 
 @Composable
-private fun PasswordsPanel(state: BrowserState, onImportCsv: () -> Unit) {
+private fun PasswordsPanel(state: BrowserState, onImportCsv: () -> Unit, onExportCsv: () -> Unit) {
     val p = LocalSearchPalette.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var query by remember { mutableStateOf("") }
@@ -539,8 +544,9 @@ private fun PasswordsPanel(state: BrowserState, onImportCsv: () -> Unit) {
     }
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Passwords Vault", onClose = { state.activePanel = ActivePanel.NONE }) {
-            TextButton(onClick = { showAddDialog = true }) { Text("+ Add", color = p.ink) }
-            TextButton(onClick = onImportCsv) { Text("Import CSV", color = p.muted) }
+            TextButton(onClick = { showAddDialog = true }) { Text("+ Add", color = p.ink, fontSize = 12.sp) }
+            TextButton(onClick = onImportCsv) { Text("Import", color = p.muted, fontSize = 12.sp) }
+            TextButton(onClick = onExportCsv) { Text("Export", color = p.muted, fontSize = 12.sp) }
         }
         OutlinedTextField(
             value = query,
@@ -1083,7 +1089,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.14 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.15 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

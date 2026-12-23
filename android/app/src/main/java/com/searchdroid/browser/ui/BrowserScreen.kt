@@ -51,7 +51,9 @@ fun BrowserScreen(
     onPickImportFile: () -> Unit,
     onExportBackup: () -> Unit,
     onExportBookmarks: () -> Unit,
-    onExportHistory: () -> Unit
+    onExportHistory: () -> Unit,
+    onExportSpaces: () -> Unit,
+    onExportPasswords: () -> Unit
 ) {
     val p = LocalSearchPalette.current
     val focusManager = LocalFocusManager.current
@@ -586,7 +588,9 @@ fun BrowserScreen(
                 onPickImportFile = onPickImportFile,
                 onExportBackup = onExportBackup,
                 onExportBookmarks = onExportBookmarks,
-                onExportHistory = onExportHistory
+                onExportHistory = onExportHistory,
+                onExportSpaces = onExportSpaces,
+                onExportPasswords = onExportPasswords
             )
 
             // Status toast banner (rendered above panels so feedback is always visible)
