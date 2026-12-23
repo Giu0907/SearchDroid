@@ -447,6 +447,9 @@ fun BrowserScreen(
                         cursorBrush = SolidColor(p.ink),
                         modifier = Modifier.weight(1f)
                     )
+                    if (state.findMatchText.isNotEmpty()) {
+                        Text(state.findMatchText, color = p.muted, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                    }
                     TextButton(onClick = { state.findNext(state.findQuery, false) }) { Text("Prev", color = p.ink) }
                     TextButton(onClick = { state.findNext(state.findQuery, true) }) { Text("Next", color = p.ink) }
                     IconButton(onClick = { state.findInPageVisible = false; state.clearFind() }) {

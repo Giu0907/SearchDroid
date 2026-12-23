@@ -1201,7 +1201,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.24 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.25 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

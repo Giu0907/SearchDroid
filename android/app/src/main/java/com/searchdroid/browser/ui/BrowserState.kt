@@ -91,6 +91,7 @@ class BrowserState(private val context: Context) {
     var omniboxText by mutableStateOf("")
     var findInPageVisible by mutableStateOf(false)
     var findQuery by mutableStateOf("")
+    var findMatchText by mutableStateOf("")
     var elementPickerActive by mutableStateOf(false)
     var readerArticle by mutableStateOf<ReaderArticle?>(null)
     var pendingSaveCredential by mutableStateOf<PendingCredentialPrompt?>(null)
@@ -817,8 +818,20 @@ class BrowserState(private val context: Context) {
     fun reload() = webViews[focusedTab?.id]?.reload()
     fun findNext(query: String, forward: Boolean = true) {
         val wv = webViews[focusedTab?.id] ?: return
-        if (query.isBlank()) wv.clearMatches() else wv.findAllAsync(query)
-        wv.findNext(forward)
+        wv.setFindListener { active, total, _ ->
+            findMatchText = if (total > 0) "${active + 1}/$total" else if (query.isNotBlank()) "0/0" else ""
+        }
+        if (query.isBlank()) {
+            wv.clearMatches()
+            findMatchText = ""
+        } else {
+            wv.findAllAsync(query)
+            wv.findNext(forward)
+        }
     }
-    fun clearFind() = webViews[focusedTab?.id]?.clearMatches()
+
+    fun clearFind() {
+        webViews[focusedTab?.id]?.clearMatches()
+        findMatchText = ""
+    }
 }
