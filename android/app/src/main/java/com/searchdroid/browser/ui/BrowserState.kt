@@ -318,6 +318,28 @@ class BrowserState(private val context: Context) {
         if (changed) storage.saveTabs(tabs)
     }
 
+    fun activeWebViewCount(): Int = webViews.size
+
+    fun sleepingTabCount(): Int = tabs.count { it.isSleeping }
+
+    fun sleepAllBackgroundTabsNow() {
+        var slept = 0
+        for (i in tabs.indices) {
+            val t = tabs[i]
+            if (t.id != activeTabId && t.id != splitTabId && !t.isPinned && !t.keepAwake && !t.isSleeping) {
+                webViews.remove(t.id)?.destroy()
+                tabs[i] = t.copy(isSleeping = true)
+                slept++
+            }
+        }
+        if (slept > 0) {
+            storage.saveTabs(tabs)
+            statusBanner = "Put $slept background tab(s) to sleep"
+        } else {
+            statusBanner = "No eligible background tabs to sleep"
+        }
+    }
+
     fun displayHostOrUrl(rawUrl: String): String {
         if (rawUrl.isBlank()) return ""
         if (!settings.showOnlySiteInOmnibox) return rawUrl

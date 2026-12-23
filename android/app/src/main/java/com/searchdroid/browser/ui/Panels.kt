@@ -1161,6 +1161,28 @@ private fun SettingsPanel(
                 SettingSwitch("Open new tab after current", s.newTabAfterCurrent) { v ->
                     state.updateSettings { it.copy(newTabAfterCurrent = v) }
                 }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(p.wash)
+                        .border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Memory & Performance", color = p.ink, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                    Text(
+                        "Active WebViews: ${state.activeWebViewCount()} · Sleeping tabs: ${state.sleepingTabCount()} · Total tabs: ${state.tabs.size}",
+                        color = p.muted,
+                        fontSize = 12.5.sp
+                    )
+                    OutlinedButton(
+                        onClick = { state.sleepAllBackgroundTabsNow() },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Sleep All Background Tabs Now", color = p.ink, fontSize = 12.5.sp)
+                    }
+                }
                 HorizontalDivider(color = p.hairline)
             }
 
@@ -1241,7 +1263,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.31 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.32 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
