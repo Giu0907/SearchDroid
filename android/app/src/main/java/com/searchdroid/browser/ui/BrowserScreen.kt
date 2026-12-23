@@ -63,7 +63,7 @@ fun BrowserScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(p.frame)
-            .windowInsetsPadding(WindowInsets.systemBars)
+            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime))
     ) {
         // Main Page Card(s)
         Box(
