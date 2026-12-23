@@ -59,7 +59,7 @@ fun BrowserScreen(
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible || state.peekUrl != null) {
+    BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible || state.peekUrl != null || state.canGoBackCurrent) {
         when {
             state.peekUrl != null -> state.peekUrl = null
             state.siteCardVisible -> state.siteCardVisible = false
@@ -69,6 +69,7 @@ fun BrowserScreen(
                 state.clearFind()
             }
             state.activePanel != ActivePanel.NONE -> state.activePanel = ActivePanel.NONE
+            state.canGoBackCurrent -> state.goBack()
         }
     }
 

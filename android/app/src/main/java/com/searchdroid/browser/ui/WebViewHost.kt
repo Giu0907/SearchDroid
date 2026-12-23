@@ -157,6 +157,12 @@ fun WebViewPane(
                             if (url != null) {
                                 currentPageHost = runCatching { Uri.parse(url).host }.getOrNull()
                                 state.onPageMetaUpdated(tab.id, url, view?.title)
+                                if (state.settings.sendsPrivacySignal) {
+                                    view?.evaluateJavascript(
+                                        "try{Object.defineProperty(navigator,'globalPrivacyControl',{value:true,configurable:true});}catch(e){}",
+                                        null
+                                    )
+                                }
                                 currentPageHost?.let { host ->
                                     val pref = state.getSitePref(host)
                                     view?.settings?.textZoom = pref.zoomPercent
@@ -213,6 +219,9 @@ fun WebViewPane(
             }
         },
         update = { wv ->
+            wv.settings.javaScriptEnabled = state.settings.javascriptEnabled
+            wv.settings.mediaPlaybackRequiresUserGesture = !state.settings.autoPlayAllowed
+            CookieManager.getInstance().setAcceptThirdPartyCookies(wv, !state.settings.blockThirdPartyCookies)
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
                 WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, isDark)
             }
