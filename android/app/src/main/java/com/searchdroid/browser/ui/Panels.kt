@@ -52,6 +52,8 @@ fun SearchPanelHost(
             ActivePanel.DOWNLOADS -> DownloadsPanel(state)
             ActivePanel.PASSWORDS -> PasswordsPanel(state, onPickImportFile)
             ActivePanel.HIDDEN_ELEMENTS -> HiddenElementsPanel(state)
+            ActivePanel.EXTENSIONS -> ExtensionsPanel(state)
+            ActivePanel.DEVTOOLS -> DevToolsPanel(state)
             ActivePanel.READER -> ReaderPanel(state)
             ActivePanel.SETTINGS -> SettingsPanel(state, onPickImportFile, onExportBackup)
             ActivePanel.NONE -> Unit
@@ -487,6 +489,114 @@ private fun ReaderPanel(state: BrowserState) {
 }
 
 @Composable
+private fun ExtensionsPanel(state: BrowserState) {
+    val p = LocalSearchPalette.current
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        PanelHeader("Extensions", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = { showAddDialog = true }) { Text("+ Add", color = p.ink) }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(state.extensions, key = { it.id }) { ext ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(p.wash)
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(ext.name, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        if (ext.description.isNotBlank()) {
+                            Text(ext.description, color = p.muted, fontSize = 11.5.sp)
+                        }
+                        Text("Match: ${ext.matchPattern}", color = p.faint, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+                    }
+                    if (!ext.id.startsWith("ext-")) {
+                        IconButton(onClick = { state.removeExtension(ext.id) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Remove", tint = p.muted, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    SearchToggleControl(checked = ext.enabled, onCheckedChange = { state.toggleExtension(ext.id) })
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        var name by remember { mutableStateOf("") }
+        var match by remember { mutableStateOf("*://*/*") }
+        var js by remember { mutableStateOf("") }
+        var css by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Add Userscript / Extension") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(value = match, onValueChange = { match = it }, label = { Text("@match pattern") }, singleLine = true)
+                    OutlinedTextField(value = css, onValueChange = { css = it }, label = { Text("CSS (optional)") }, minLines = 2)
+                    OutlinedTextField(value = js, onValueChange = { js = it }, label = { Text("JavaScript (optional)") }, minLines = 3)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.addExtension(name, match, js, css)
+                    showAddDialog = false
+                }) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun DevToolsPanel(state: BrowserState) {
+    val p = LocalSearchPalette.current
+    var jsInput by remember { mutableStateOf("") }
+    Column(modifier = Modifier.fillMaxSize()) {
+        PanelHeader("DevTools Console", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = { state.consoleLogs.clear() }) { Text("Clear", color = p.muted) }
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(state.consoleLogs) { line ->
+                Text(line, color = p.ink, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
+            }
+        }
+        HorizontalDivider(color = p.hairline, thickness = 0.5.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = jsInput,
+                onValueChange = { jsInput = it },
+                placeholder = { Text("document.title") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = {
+                    state.evalDevToolsJs(jsInput)
+                    jsInput = ""
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.ground),
+                shape = RoundedCornerShape(8.dp)
+            ) { Text("Run") }
+        }
+    }
+}
+
+@Composable
 private fun SettingsPanel(
     state: BrowserState,
     onPickImportFile: () -> Unit,
@@ -494,10 +604,25 @@ private fun SettingsPanel(
 ) {
     val p = LocalSearchPalette.current
     val s = state.settings
+    var settingQuery by remember { mutableStateOf("") }
     var customFilterText by remember(s.customFilters) { mutableStateOf(s.customFilters) }
+    var newProfileName by remember { mutableStateOf("") }
+    var clearHist by remember { mutableStateOf(true) }
+    var clearCookies by remember { mutableStateOf(false) }
+    var clearCache by remember { mutableStateOf(true) }
+
+    fun matches(vararg terms: String): Boolean =
+        settingQuery.isBlank() || terms.any { it.contains(settingQuery.trim(), ignoreCase = true) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Settings", onClose = { state.activePanel = ActivePanel.NONE })
+        OutlinedTextField(
+            value = settingQuery,
+            onValueChange = { settingQuery = it },
+            placeholder = { Text("Find a setting") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -505,107 +630,205 @@ private fun SettingsPanel(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Mac -> Android Transfer
-            Text("Bring Things Over (Mac → Android)", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(
-                "1. On Mac, run `python3 scripts/export-to-android.py` (creates SearchDroid-Mac-Transfer.json on Desktop) or export files from Mac Search.\n" +
-                    "2. Send the file to your phone (USB, Drive, Telegram, etc.).\n" +
-                    "3. Tap Import Mac File below to restore Settings, Spaces, Tabs, Bookmarks, History & Passwords.",
-                color = p.muted,
-                fontSize = 12.sp,
-                lineHeight = 17.sp
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = onPickImportFile,
-                    colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.ground),
-                    shape = RoundedCornerShape(10.dp)
-                ) { Text("Import Mac File") }
-                OutlinedButton(onClick = onExportBackup, shape = RoundedCornerShape(10.dp)) {
-                    Text("Export Backup", color = p.ink)
-                }
-            }
-            state.lastTransferMessage?.let { msg ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(p.wash)
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                ) {
-                    Text(msg, color = p.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-
-            HorizontalDivider(color = p.hairline)
-            Text("Appearance", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LookMode.entries.forEach { mode ->
-                    SearchChoicePill(
-                        label = mode.rawValue.replaceFirstChar { it.uppercase() },
-                        selected = s.look == mode,
-                        onClick = { state.updateSettings { it.copy(look = mode) } }
-                    )
-                }
-            }
-
-            Text("Blank Tab Wall", color = p.muted, fontSize = 13.sp)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BlankWallStyle.entries.forEach { wall ->
-                    SearchChoicePill(
-                        label = wall.label,
-                        selected = s.blankWallStyle == wall,
-                        onClick = { state.updateSettings { it.copy(blankWallStyle = wall) } }
-                    )
-                }
-            }
-
-            HorizontalDivider(color = p.hairline)
-            Text("Search Engine", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SearchEngineOption.entries.forEach { engine ->
-                    SearchChoicePill(
-                        label = engine.label,
-                        selected = s.searchEngine == engine,
-                        onClick = { state.updateSettings { it.copy(searchEngine = engine) } }
-                    )
-                }
-            }
-
-            HorizontalDivider(color = p.hairline)
-            Text("Shield & Privacy", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            SettingSwitch("Block ads and trackers", s.blocksAdsAndTrackers) { v ->
-                state.updateSettings { it.copy(blocksAdsAndTrackers = v) }
-            }
-            SettingSwitch("Remove click trackers from links", s.removesClickIDs) { v ->
-                state.updateSettings { it.copy(removesClickIDs = v) }
-            }
-            SettingSwitch("Send privacy signal (GPC / DNT)", s.sendsPrivacySignal) { v ->
-                state.updateSettings { it.copy(sendsPrivacySignal = v) }
-            }
-            SettingSwitch("Use custom filters", s.usesCustomFilters) { v ->
-                state.updateSettings { it.copy(usesCustomFilters = v) }
-            }
-            if (s.usesCustomFilters) {
-                OutlinedTextField(
-                    value = customFilterText,
-                    onValueChange = {
-                        customFilterText = it
-                        state.updateSettings { st -> st.copy(customFilters = it) }
-                    },
-                    label = { Text("Custom filter rules (e.g. ||ads.example.com^)") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth()
+            if (matches("mac", "import", "export", "backup", "transfer", "bring")) {
+                Text("Bring Things Over (Mac → Android)", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(
+                    "1. On Mac, run `curl -fsSL https://raw.githubusercontent.com/Giu0907/SearchDroid/main/scripts/export-to-android.py | python3 -` (creates SearchDroid-Mac-Transfer.json on Desktop).\n" +
+                        "2. Send the file to your phone (USB, Drive, Telegram, etc.).\n" +
+                        "3. Tap Import Mac File below to restore Settings, Spaces, Tabs, Bookmarks, History & Passwords.",
+                    color = p.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = onPickImportFile,
+                        colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.ground),
+                        shape = RoundedCornerShape(10.dp)
+                    ) { Text("Import Mac File") }
+                    OutlinedButton(onClick = onExportBackup, shape = RoundedCornerShape(10.dp)) {
+                        Text("Export Backup", color = p.ink)
+                    }
+                }
+                state.lastTransferMessage?.let { msg ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(p.wash)
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Text(msg, color = p.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                }
+                HorizontalDivider(color = p.hairline)
             }
 
-            HorizontalDivider(color = p.hairline)
-            Text("Tabs & Performance", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            SettingSwitch("Sleep inactive tabs to save RAM", s.sleepsTabs) { v ->
-                state.updateSettings { it.copy(sleepsTabs = v) }
+            if (matches("general", "startup", "session", "home")) {
+                Text("General", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text("At startup", color = p.muted, fontSize = 12.5.sp)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StartupMode.entries.forEach { mode ->
+                        SearchChoicePill(
+                            label = mode.label,
+                            selected = s.startupMode == mode,
+                            onClick = { state.updateSettings { it.copy(startupMode = mode) } }
+                        )
+                    }
+                }
+                HorizontalDivider(color = p.hairline)
             }
-            SettingSwitch("Open new tab after current", s.newTabAfterCurrent) { v ->
-                state.updateSettings { it.copy(newTabAfterCurrent = v) }
+
+            if (matches("appearance", "light", "dark", "theme", "wall", "bookmarks bar", "motion", "roomy")) {
+                Text("Appearance & Themes", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LookMode.entries.forEach { mode ->
+                        SearchChoicePill(
+                            label = mode.rawValue.replaceFirstChar { it.uppercase() },
+                            selected = s.look == mode,
+                            onClick = { state.updateSettings { it.copy(look = mode) } }
+                        )
+                    }
+                }
+                Text("Blank Tab Wall", color = p.muted, fontSize = 13.sp)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BlankWallStyle.entries.forEach { wall ->
+                        SearchChoicePill(
+                            label = wall.label,
+                            selected = s.blankWallStyle == wall,
+                            onClick = { state.updateSettings { it.copy(blankWallStyle = wall) } }
+                        )
+                    }
+                }
+                SettingSwitch("Show bookmarks bar", s.showsBookmarksBar) { v ->
+                    state.updateSettings { it.copy(showsBookmarksBar = v) }
+                }
+                SettingSwitch("Roomy tab rows", s.roomyTabs) { v ->
+                    state.updateSettings { it.copy(roomyTabs = v) }
+                }
+                SettingSwitch("Reduce motion", s.reduceMotion) { v ->
+                    state.updateSettings { it.copy(reduceMotion = v) }
+                }
+                HorizontalDivider(color = p.hairline)
+            }
+
+            if (matches("search", "engine", "suggestions", "browsing", "zoom", "desktop", "autoplay", "javascript")) {
+                Text("Browsing & Search", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchEngineOption.entries.forEach { engine ->
+                        SearchChoicePill(
+                            label = engine.label,
+                            selected = s.searchEngine == engine,
+                            onClick = { state.updateSettings { it.copy(searchEngine = engine) } }
+                        )
+                    }
+                }
+                SettingSwitch("Suggestions from your search engine", s.searchSuggestions) { v ->
+                    state.updateSettings { it.copy(searchSuggestions = v) }
+                }
+                SettingSwitch("Request desktop site by default", s.desktopModeDefault) { v ->
+                    state.updateSettings { it.copy(desktopModeDefault = v) }
+                }
+                SettingSwitch("Allow JavaScript", s.javascriptEnabled) { v ->
+                    state.updateSettings { it.copy(javascriptEnabled = v) }
+                }
+                SettingSwitch("Allow media auto-play", s.autoPlayAllowed) { v ->
+                    state.updateSettings { it.copy(autoPlayAllowed = v) }
+                }
+                HorizontalDivider(color = p.hairline)
+            }
+
+            if (matches("spaces", "profiles", "tabs", "sleep", "memory")) {
+                Text("Spaces, Profiles & Tabs", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.profiles.forEach { prof ->
+                        SearchChoicePill(
+                            label = prof.name,
+                            selected = prof.id == s.activeProfileId,
+                            onClick = { state.switchProfile(prof.id) }
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newProfileName,
+                        onValueChange = { newProfileName = it },
+                        placeholder = { Text("New profile name") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            state.addProfile(newProfileName)
+                            newProfileName = ""
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.ground),
+                        shape = RoundedCornerShape(8.dp)
+                    ) { Text("Add") }
+                }
+                SettingSwitch("Sleep inactive tabs to save RAM", s.sleepsTabs) { v ->
+                    state.updateSettings { it.copy(sleepsTabs = v) }
+                }
+                SettingSwitch("Open new tab after current", s.newTabAfterCurrent) { v ->
+                    state.updateSettings { it.copy(newTabAfterCurrent = v) }
+                }
+                HorizontalDivider(color = p.hairline)
+            }
+
+            if (matches("shield", "privacy", "ad", "tracker", "filter", "cookies", "clear", "password")) {
+                Text("Shield, Privacy & Passwords", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                SettingSwitch("Block ads and trackers", s.blocksAdsAndTrackers) { v ->
+                    state.updateSettings { it.copy(blocksAdsAndTrackers = v) }
+                }
+                SettingSwitch("Remove click trackers from links", s.removesClickIDs) { v ->
+                    state.updateSettings { it.copy(removesClickIDs = v) }
+                }
+                SettingSwitch("Send privacy signal (GPC / DNT)", s.sendsPrivacySignal) { v ->
+                    state.updateSettings { it.copy(sendsPrivacySignal = v) }
+                }
+                SettingSwitch("Block third-party cookies", s.blockThirdPartyCookies) { v ->
+                    state.updateSettings { it.copy(blockThirdPartyCookies = v) }
+                }
+                SettingSwitch("Offer to save sign-ins", s.offerSavePasswords) { v ->
+                    state.updateSettings { it.copy(offerSavePasswords = v) }
+                }
+                SettingSwitch("Use custom filters", s.usesCustomFilters) { v ->
+                    state.updateSettings { it.copy(usesCustomFilters = v) }
+                }
+                if (s.usesCustomFilters) {
+                    OutlinedTextField(
+                        value = customFilterText,
+                        onValueChange = {
+                            customFilterText = it
+                            state.updateSettings { st -> st.copy(customFilters = it) }
+                        },
+                        label = { Text("Custom filter rules (e.g. ||ads.example.com^)") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                Text("Clear Browsing Data", color = p.muted, fontSize = 13.sp)
+                SettingSwitch("History", clearHist) { clearHist = it }
+                SettingSwitch("Cookies", clearCookies) { clearCookies = it }
+                SettingSwitch("Cached files", clearCache) { clearCache = it }
+                OutlinedButton(
+                    onClick = { state.clearBrowsingData(clearHist, clearCookies, clearCache) },
+                    shape = RoundedCornerShape(10.dp)
+                ) { Text("Clear Selected Data", color = p.unsafe) }
+                HorizontalDivider(color = p.hairline)
+            }
+
+            if (matches("extensions", "developer", "devtools", "about", "version")) {
+                Text("Extensions & Developer", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(onClick = { state.activePanel = ActivePanel.EXTENSIONS }, shape = RoundedCornerShape(10.dp)) {
+                        Text("Manage Extensions (${state.extensions.count { it.enabled }})", color = p.ink)
+                    }
+                    OutlinedButton(onClick = { state.activePanel = ActivePanel.DEVTOOLS }, shape = RoundedCornerShape(10.dp)) {
+                        Text("DevTools Console", color = p.ink)
+                    }
+                }
+                Text("SearchDroid v1.0.4 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
@@ -632,6 +855,27 @@ private fun SearchChoicePill(label: String, selected: Boolean, onClick: () -> Un
 }
 
 @Composable
+private fun SearchToggleControl(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val p = LocalSearchPalette.current
+    Box(
+        modifier = Modifier
+            .size(width = 42.dp, height = 24.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (checked) p.ink else p.wash)
+            .clickable { onCheckedChange(!checked) }
+            .padding(2.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(p.ground)
+        )
+    }
+}
+
+@Composable
 private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val p = LocalSearchPalette.current
     Row(
@@ -642,20 +886,6 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Box(
-            modifier = Modifier
-                .size(width = 42.dp, height = 24.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (checked) p.ink else p.wash)
-                .padding(2.dp),
-            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(p.ground)
-            )
-        }
+        SearchToggleControl(checked = checked, onCheckedChange = onCheckedChange)
     }
 }

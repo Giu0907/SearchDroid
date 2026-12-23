@@ -5,7 +5,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -14,7 +16,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -35,7 +36,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.searchdroid.browser.engine.EngineSuggest
 import com.searchdroid.browser.model.BlankWallStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BrowserScreen(
@@ -48,8 +53,9 @@ fun BrowserScreen(
     val focusManager = LocalFocusManager.current
     var menuExpanded by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive) {
+    BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible) {
         when {
+            state.siteCardVisible -> state.siteCardVisible = false
             state.elementPickerActive -> state.toggleElementPicker()
             state.findInPageVisible -> {
                 state.findInPageVisible = false
@@ -57,6 +63,21 @@ fun BrowserScreen(
             }
             state.activePanel != ActivePanel.NONE -> state.activePanel = ActivePanel.NONE
         }
+    }
+
+    // Live search suggestions (disabled in private tabs)
+    LaunchedEffect(state.omniboxText, state.omniboxFocused, state.settings.searchSuggestions) {
+        val q = state.omniboxText
+        if (!state.omniboxFocused || !state.settings.searchSuggestions || state.focusedTab?.isPrivate == true) {
+            state.liveSuggestions.clear()
+            return@LaunchedEffect
+        }
+        delay(220)
+        val fetched = withContext(Dispatchers.IO) {
+            EngineSuggest.fetch(q, state.settings.searchEngine)
+        }
+        state.liveSuggestions.clear()
+        state.liveSuggestions.addAll(fetched)
     }
 
     Column(
@@ -121,14 +142,15 @@ fun BrowserScreen(
                 )
             }
 
-            // Autocomplete overlay when typing in omnibox
+            // Autocomplete overlay (History + Live Search Suggestions) when typing in omnibox
             if (state.omniboxFocused && state.omniboxText.isNotBlank()) {
-                val matches = remember(state.omniboxText, state.history.size) {
+                val historyMatches = remember(state.omniboxText, state.history.size) {
                     state.history.filter {
                         it.url.contains(state.omniboxText, true) || it.title.contains(state.omniboxText, true)
-                    }.take(5)
+                    }.take(4)
                 }
-                if (matches.isNotEmpty()) {
+                val suggestMatches = state.liveSuggestions.take(4)
+                if (historyMatches.isNotEmpty() || suggestMatches.isNotEmpty()) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -138,7 +160,7 @@ fun BrowserScreen(
                             .background(p.ground)
                             .border(0.5.dp, p.hairline, RoundedCornerShape(12.dp))
                     ) {
-                        matches.forEach { h ->
+                        historyMatches.forEach { h ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -146,15 +168,31 @@ fun BrowserScreen(
                                         focusManager.clearFocus()
                                         state.navigate(h.url)
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.Search, contentDescription = null, tint = p.muted, modifier = Modifier.size(15.dp))
+                                Icon(Icons.Default.Search, contentDescription = null, tint = p.muted, modifier = Modifier.size(14.dp))
                                 Spacer(Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(h.title.ifBlank { h.url }, color = p.ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(h.url, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
+                            }
+                        }
+                        suggestMatches.forEach { s ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        focusManager.clearFocus()
+                                        state.navigate(s)
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Default.Search, contentDescription = null, tint = p.faint, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Text(s, color = p.ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -205,6 +243,66 @@ fun BrowserScreen(
                     Text("Save login for ${prompt.siteName}?", color = p.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { state.pendingSaveCredential = null }) { Text("Not now", color = p.muted) }
                     TextButton(onClick = { state.saveCredential(prompt) }) { Text("Save", color = p.safe) }
+                }
+            }
+
+            // Site Card overlay (tapping SSL dot in omnibox)
+            if (state.siteCardVisible) {
+                val currentUrl = state.focusedTab?.url.orEmpty()
+                val host = runCatching { Uri.parse(currentUrl).host?.lowercase() }.getOrNull() ?: currentUrl
+                val isHttps = currentUrl.startsWith("https://", true)
+                val sitePref = state.getSitePref(host)
+                val shieldPaused = state.shieldAllowlist.contains(host)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.25f))
+                        .clickable { state.siteCardVisible = false }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(10.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.ground)
+                            .border(0.5.dp, p.hairline, RoundedCornerShape(14.dp))
+                            .clickable(enabled = false) {}
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (isHttps) p.safe else p.unsafe))
+                            Text(host.ifBlank { "Site" }, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(if (isHttps) "Encrypted" else "Not encrypted", color = if (isHttps) p.safe else p.unsafe, fontSize = 12.sp)
+                        }
+                        HorizontalDivider(color = p.hairline, thickness = 0.5.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Shield (${state.blockedCountForTab} blocked)", color = p.ink, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { state.toggleShieldForCurrentSite() }) {
+                                Text(if (shieldPaused) "Resume" else "Pause", color = p.ink)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Desktop site", color = p.ink, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { state.toggleSiteDesktop(host) }) {
+                                Text(if (sitePref.desktopMode) "On" else "Off", color = p.ink)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Keep This Site Awake", color = p.ink, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { state.toggleSiteKeepAwake(host) }) {
+                                Text(if (sitePref.keepAwake) "On" else "Off", color = p.ink)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Page Zoom", color = p.ink, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { state.adjustSiteZoom(host, -10) }) { Text("−", color = p.ink) }
+                            Text("${sitePref.zoomPercent}%", color = p.muted, fontSize = 13.sp)
+                            TextButton(onClick = { state.adjustSiteZoom(host, 10) }) { Text("+", color = p.ink) }
+                        }
+                    }
                 }
             }
 
@@ -264,11 +362,18 @@ fun BrowserScreen(
                 if (isHttps || isHttp) {
                     Box(
                         modifier = Modifier
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(if (isHttps) p.safe else p.unsafe)
-                    )
-                    Spacer(Modifier.width(8.dp))
+                            .size(16.dp)
+                            .clickable { state.siteCardVisible = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (isHttps) p.safe else p.unsafe)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (state.omniboxText.isEmpty()) {
@@ -327,6 +432,11 @@ fun BrowserScreen(
                     modifier = Modifier.background(p.ground).border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
                 ) {
                     DropdownMenuItem(text = { Text("Forward") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }, onClick = { menuExpanded = false; state.goForward() })
+                    DropdownMenuItem(text = { Text("Reload from Origin") }, onClick = { menuExpanded = false; state.reloadFromOrigin() })
+                    DropdownMenuItem(text = { Text("Duplicate Tab") }, onClick = { menuExpanded = false; state.duplicateCurrentTab() })
+                    if (state.closedTabs.isNotEmpty()) {
+                        DropdownMenuItem(text = { Text("Reopen Closed Tab") }, onClick = { menuExpanded = false; state.reopenClosedTab() })
+                    }
                     DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
                     DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })
                     DropdownMenuItem(text = { Text(if (state.elementPickerActive) "Stop Hiding Elements" else "Hide Element") }, onClick = { menuExpanded = false; state.toggleElementPicker() })
@@ -336,12 +446,14 @@ fun BrowserScreen(
                     val shieldPaused = host != null && state.shieldAllowlist.contains(host)
                     DropdownMenuItem(text = { Text(if (shieldPaused) "Resume Shield on Site" else "Pause Shield on Site (${state.blockedCountForTab} blocked)") }, onClick = { menuExpanded = false; state.toggleShieldForCurrentSite() })
                     HorizontalDivider()
+                    DropdownMenuItem(text = { Text("Extensions (${state.extensions.count { it.enabled }} active)") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.EXTENSIONS })
                     DropdownMenuItem(text = { Text("Bookmarks") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.BOOKMARKS })
                     DropdownMenuItem(text = { Text("History") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.HISTORY })
                     DropdownMenuItem(text = { Text("Downloads") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.DOWNLOADS })
                     DropdownMenuItem(text = { Text("Passwords Vault") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.PASSWORDS })
                     DropdownMenuItem(text = { Text("Hidden Elements") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.HIDDEN_ELEMENTS })
-                    DropdownMenuItem(text = { Text("Settings & Mac Import") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.SETTINGS })
+                    DropdownMenuItem(text = { Text("DevTools Console") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.DEVTOOLS })
+                    DropdownMenuItem(text = { Text("Settings") }, onClick = { menuExpanded = false; state.activePanel = ActivePanel.SETTINGS })
                 }
             }
         }

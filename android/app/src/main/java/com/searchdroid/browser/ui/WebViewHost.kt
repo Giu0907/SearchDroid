@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -18,8 +19,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.searchdroid.browser.engine.Curtain
+import com.searchdroid.browser.engine.ExtensionsEngine
 import com.searchdroid.browser.engine.Shield
 import com.searchdroid.browser.model.TabItem
+
+private const val DESKTOP_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -39,18 +43,19 @@ fun WebViewPane(
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                     settings.apply {
-                        javaScriptEnabled = true
+                        javaScriptEnabled = state.settings.javascriptEnabled
                         domStorageEnabled = !tab.isPrivate
                         databaseEnabled = !tab.isPrivate
                         loadWithOverviewMode = true
                         useWideViewPort = true
                         builtInZoomControls = true
                         displayZoomControls = false
-                        mediaPlaybackRequiresUserGesture = false
+                        mediaPlaybackRequiresUserGesture = !state.settings.autoPlayAllowed
                         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        textZoom = state.settings.defaultZoomPercent
                     }
                     CookieManager.getInstance().setAcceptCookie(!tab.isPrivate)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, !state.settings.blockThirdPartyCookies)
 
                     addJavascriptInterface(object {
                         @JavascriptInterface
@@ -83,6 +88,14 @@ fun WebViewPane(
                         override fun onReceivedTitle(view: WebView?, title: String?) {
                             val u = view?.url ?: return
                             state.onPageMetaUpdated(tab.id, u, title)
+                        }
+
+                        override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                            consoleMessage?.let {
+                                state.consoleLogs.add("[${it.messageLevel()}] ${it.message()}")
+                                if (state.consoleLogs.size > 200) state.consoleLogs.removeAt(0)
+                            }
+                            return super.onConsoleMessage(consoleMessage)
                         }
                     }
 
@@ -122,6 +135,15 @@ fun WebViewPane(
                             if (url != null) {
                                 currentPageHost = runCatching { Uri.parse(url).host }.getOrNull()
                                 state.onPageMetaUpdated(tab.id, url, view?.title)
+                                currentPageHost?.let { host ->
+                                    val pref = state.getSitePref(host)
+                                    view?.settings?.textZoom = pref.zoomPercent
+                                    view?.settings?.userAgentString = if (pref.desktopMode) DESKTOP_UA else null
+                                }
+                                state.extensions.filter { it.enabled && it.runAtStart && ExtensionsEngine.matches(it.matchPattern, url) }
+                                    .forEach { ext ->
+                                        view?.evaluateJavascript(ExtensionsEngine.buildInjectionJs(ext), null)
+                                    }
                             }
                         }
 
@@ -135,7 +157,13 @@ fun WebViewPane(
                                     view.evaluateJavascript(Curtain.buildHideStylesheetJs(selectors), null)
                                 }
                             }
-                            view.evaluateJavascript(Curtain.PASSWORD_HOOK_JS, null)
+                            if (state.settings.offerSavePasswords) {
+                                view.evaluateJavascript(Curtain.PASSWORD_HOOK_JS, null)
+                            }
+                            state.extensions.filter { it.enabled && !it.runAtStart && ExtensionsEngine.matches(it.matchPattern, url) }
+                                .forEach { ext ->
+                                    view.evaluateJavascript(ExtensionsEngine.buildInjectionJs(ext), null)
+                                }
                         }
                     }
 

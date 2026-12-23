@@ -27,6 +27,8 @@ class SearchStorage(private val context: Context) {
     private val downloadsFile get() = File(baseDir, "downloads.json")
     private val curtainFile get() = File(baseDir, "curtain_hidden.json")
     private val shieldAllowFile get() = File(baseDir, "shield_allowlist.json")
+    private val extensionsFile get() = File(baseDir, "extensions.json")
+    private val sitePrefsFile get() = File(baseDir, "site_prefs.json")
 
     private val vaultPrefs by lazy {
         try {
@@ -55,13 +57,18 @@ class SearchStorage(private val context: Context) {
             }
             BrowserSettings(
                 look = LookMode.fromRaw(j.optString("look", "system")),
+                startupMode = StartupMode.entries.firstOrNull { it.name == j.optString("startupMode") } ?: StartupMode.RESTORE_SESSION,
+                homePageUrl = j.optString("homePageUrl", ""),
                 sidebar = j.optBoolean("sidebar", true),
                 sidebarPosition = j.optString("sidebarPosition", "left"),
                 roomyTabs = j.optBoolean("roomyTabs", false),
                 compactTabStrip = j.optBoolean("compactTabStrip", false),
+                showsGroupColourBelowTabs = j.optBoolean("showsGroupColourBelowTabs", true),
                 showsBookmarksBar = j.optBoolean("showsBookmarksBar", false),
+                reduceMotion = j.optBoolean("reduceMotion", false),
                 newTabAfterCurrent = j.optBoolean("newTabAfterCurrent", true),
                 sleepsTabs = j.optBoolean("sleepsTabs", true),
+                sleepAfterMinutes = j.optInt("sleepAfterMinutes", 15),
                 blocksAdsAndTrackers = j.optBoolean("blocksAdsAndTrackers", true),
                 removesClickIDs = j.optBoolean("removesClickIDs", true),
                 sendsPrivacySignal = j.optBoolean("sendsPrivacySignal", true),
@@ -69,8 +76,16 @@ class SearchStorage(private val context: Context) {
                 customFilters = j.optString("customFilters", ""),
                 filterSubscriptions = subs,
                 searchEngine = SearchEngineOption.fromLabel(j.optString("searchEngine", "Google")),
-                searchSuggestions = j.optBoolean("searchSuggestions", false),
+                searchSuggestions = j.optBoolean("searchSuggestions", true),
                 blankWallStyle = BlankWallStyle.fromLabel(j.optString("blankWallStyle", "Plain")),
+                defaultZoomPercent = j.optInt("defaultZoomPercent", 100),
+                desktopModeDefault = j.optBoolean("desktopModeDefault", false),
+                javascriptEnabled = j.optBoolean("javascriptEnabled", true),
+                blockThirdPartyCookies = j.optBoolean("blockThirdPartyCookies", true),
+                autoPlayAllowed = j.optBoolean("autoPlayAllowed", false),
+                offerSavePasswords = j.optBoolean("offerSavePasswords", true),
+                readerFontSize = j.optInt("readerFontSize", 17),
+                readerSerif = j.optBoolean("readerSerif", false),
                 activeProfileId = j.optString("activeProfileId", "default"),
                 activeSpaceId = j.optString("activeSpaceId", "default-space")
             )
@@ -82,13 +97,18 @@ class SearchStorage(private val context: Context) {
     fun saveSettings(s: BrowserSettings) {
         val j = JSONObject().apply {
             put("look", s.look.rawValue)
+            put("startupMode", s.startupMode.name)
+            put("homePageUrl", s.homePageUrl)
             put("sidebar", s.sidebar)
             put("sidebarPosition", s.sidebarPosition)
             put("roomyTabs", s.roomyTabs)
             put("compactTabStrip", s.compactTabStrip)
+            put("showsGroupColourBelowTabs", s.showsGroupColourBelowTabs)
             put("showsBookmarksBar", s.showsBookmarksBar)
+            put("reduceMotion", s.reduceMotion)
             put("newTabAfterCurrent", s.newTabAfterCurrent)
             put("sleepsTabs", s.sleepsTabs)
+            put("sleepAfterMinutes", s.sleepAfterMinutes)
             put("blocksAdsAndTrackers", s.blocksAdsAndTrackers)
             put("removesClickIDs", s.removesClickIDs)
             put("sendsPrivacySignal", s.sendsPrivacySignal)
@@ -98,6 +118,14 @@ class SearchStorage(private val context: Context) {
             put("searchEngine", s.searchEngine.label)
             put("searchSuggestions", s.searchSuggestions)
             put("blankWallStyle", s.blankWallStyle.label)
+            put("defaultZoomPercent", s.defaultZoomPercent)
+            put("desktopModeDefault", s.desktopModeDefault)
+            put("javascriptEnabled", s.javascriptEnabled)
+            put("blockThirdPartyCookies", s.blockThirdPartyCookies)
+            put("autoPlayAllowed", s.autoPlayAllowed)
+            put("offerSavePasswords", s.offerSavePasswords)
+            put("readerFontSize", s.readerFontSize)
+            put("readerSerif", s.readerSerif)
             put("activeProfileId", s.activeProfileId)
             put("activeSpaceId", s.activeSpaceId)
         }
@@ -371,5 +399,76 @@ class SearchStorage(private val context: Context) {
             })
         }
         vaultPrefs.edit().putString("accounts_json", arr.toString()).apply()
+    }
+
+    fun loadExtensions(): List<ExtensionItem> {
+        if (!extensionsFile.exists()) return com.searchdroid.browser.engine.ExtensionsEngine.CURATED_EXTENSIONS
+        return try {
+            val arr = JSONArray(extensionsFile.readText())
+            (0 until arr.length()).map {
+                val o = arr.getJSONObject(it)
+                ExtensionItem(
+                    id = o.getString("id"),
+                    name = o.getString("name"),
+                    description = o.optString("description", ""),
+                    matchPattern = o.optString("matchPattern", "*://*/*"),
+                    script = o.optString("script", ""),
+                    css = o.optString("css", ""),
+                    enabled = o.optBoolean("enabled", false),
+                    runAtStart = o.optBoolean("runAtStart", false)
+                )
+            }
+        } catch (_: Exception) {
+            com.searchdroid.browser.engine.ExtensionsEngine.CURATED_EXTENSIONS
+        }
+    }
+
+    fun saveExtensions(items: List<ExtensionItem>) {
+        val arr = JSONArray()
+        items.forEach { e ->
+            arr.put(JSONObject().apply {
+                put("id", e.id)
+                put("name", e.name)
+                put("description", e.description)
+                put("matchPattern", e.matchPattern)
+                put("script", e.script)
+                put("css", e.css)
+                put("enabled", e.enabled)
+                put("runAtStart", e.runAtStart)
+            })
+        }
+        extensionsFile.writeText(arr.toString())
+    }
+
+    fun loadSitePrefs(): Map<String, SitePreference> {
+        if (!sitePrefsFile.exists()) return emptyMap()
+        return try {
+            val j = JSONObject(sitePrefsFile.readText())
+            val map = mutableMapOf<String, SitePreference>()
+            j.keys().forEach { host ->
+                val o = j.getJSONObject(host)
+                map[host] = SitePreference(
+                    host = host,
+                    desktopMode = o.optBoolean("desktopMode", false),
+                    zoomPercent = o.optInt("zoomPercent", 100),
+                    keepAwake = o.optBoolean("keepAwake", false)
+                )
+            }
+            map
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun saveSitePrefs(map: Map<String, SitePreference>) {
+        val j = JSONObject()
+        map.forEach { (host, pref) ->
+            j.put(host, JSONObject().apply {
+                put("desktopMode", pref.desktopMode)
+                put("zoomPercent", pref.zoomPercent)
+                put("keepAwake", pref.keepAwake)
+            })
+        }
+        sitePrefsFile.writeText(j.toString())
     }
 }

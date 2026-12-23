@@ -20,7 +20,7 @@ import java.net.URLEncoder
 import java.util.UUID
 
 enum class ActivePanel {
-    NONE, TABS, BOOKMARKS, HISTORY, DOWNLOADS, PASSWORDS, HIDDEN_ELEMENTS, SETTINGS, READER
+    NONE, TABS, BOOKMARKS, HISTORY, DOWNLOADS, PASSWORDS, HIDDEN_ELEMENTS, EXTENSIONS, DEVTOOLS, SETTINGS, READER
 }
 
 data class ReaderArticle(
@@ -50,12 +50,18 @@ class BrowserState(private val context: Context) {
     val accounts = mutableStateListOf<SavedAccount>().apply { addAll(storage.loadAccounts()) }
     val hiddenSelectors = mutableStateMapOf<String, List<String>>().apply { putAll(storage.loadHiddenSelectors()) }
     val shieldAllowlist = mutableStateListOf<String>().apply { addAll(storage.loadShieldAllowlist()) }
+    val extensions = mutableStateListOf<ExtensionItem>().apply { addAll(storage.loadExtensions()) }
+    val sitePrefs = mutableStateMapOf<String, SitePreference>().apply { putAll(storage.loadSitePrefs()) }
+    val closedTabs = mutableStateListOf<TabItem>()
+    val consoleLogs = mutableStateListOf<String>()
+    val liveSuggestions = mutableStateListOf<String>()
 
     var activeTabId by mutableStateOf(tabs.firstOrNull()?.id ?: "")
     var splitTabId by mutableStateOf<String?>(null)
     var focusedSplitIsSecondary by mutableStateOf(false)
 
     var activePanel by mutableStateOf(ActivePanel.NONE)
+    var siteCardVisible by mutableStateOf(false)
     var omniboxFocused by mutableStateOf(false)
     var omniboxText by mutableStateOf("")
     var findInPageVisible by mutableStateOf(false)
@@ -144,6 +150,11 @@ class BrowserState(private val context: Context) {
     fun closeTab(tabId: String) {
         val idx = tabs.indexOfFirst { it.id == tabId }
         if (idx < 0) return
+        val removed = tabs[idx]
+        if (!removed.isPrivate && removed.url.isNotBlank()) {
+            closedTabs.add(0, removed)
+            if (closedTabs.size > 20) closedTabs.removeAt(closedTabs.lastIndex)
+        }
         webViews.remove(tabId)?.destroy()
         tabs.removeAt(idx)
         if (splitTabId == tabId) splitTabId = null
@@ -154,6 +165,24 @@ class BrowserState(private val context: Context) {
             selectTab(next.id)
         }
         storage.saveTabs(tabs)
+    }
+
+    fun reopenClosedTab() {
+        val last = closedTabs.removeFirstOrNull() ?: return
+        newTab(url = last.url, isPrivate = false, select = true)
+        statusBanner = "Reopened ${last.title}"
+    }
+
+    fun duplicateCurrentTab() {
+        val cur = focusedTab ?: return
+        newTab(url = cur.url, isPrivate = cur.isPrivate, select = true)
+    }
+
+    fun reloadFromOrigin() {
+        val wv = webViews[focusedTab?.id] ?: return
+        wv.clearCache(true)
+        wv.reload()
+        statusBanner = "Reloaded from origin"
     }
 
     fun togglePin(tabId: String) {
@@ -385,6 +414,136 @@ class BrowserState(private val context: Context) {
         spaces.add(space)
         storage.saveSpaces(spaces)
         selectSpace(space.id)
+    }
+
+    fun renameSpace(spaceId: String, newName: String) {
+        val idx = spaces.indexOfFirst { it.id == spaceId }
+        if (idx >= 0 && newName.isNotBlank()) {
+            spaces[idx] = spaces[idx].copy(name = newName.trim())
+            storage.saveSpaces(spaces)
+        }
+    }
+
+    fun recolorSpace(spaceId: String, colour: Int) {
+        val idx = spaces.indexOfFirst { it.id == spaceId }
+        if (idx >= 0) {
+            spaces[idx] = spaces[idx].copy(colour = colour)
+            storage.saveSpaces(spaces)
+        }
+    }
+
+    fun deleteSpace(spaceId: String) {
+        if (spaces.size <= 1) return
+        spaces.removeAll { it.id == spaceId }
+        val fallback = spaces.first()
+        tabs.replaceAll { if (it.spaceId == spaceId) it.copy(spaceId = fallback.id) else it }
+        storage.saveSpaces(spaces)
+        storage.saveTabs(tabs)
+        if (settings.activeSpaceId == spaceId) selectSpace(fallback.id)
+    }
+
+    fun addProfile(name: String) {
+        if (name.isBlank()) return
+        val p = ProfileItem(name = name.trim())
+        profiles.add(p)
+        val sp = SpaceItem(name = "General", colour = 0, profileId = p.id)
+        spaces.add(sp)
+        storage.saveProfiles(profiles)
+        storage.saveSpaces(spaces)
+        switchProfile(p.id)
+    }
+
+    fun switchProfile(profileId: String) {
+        val space = spaces.firstOrNull { it.profileId == profileId } ?: spaces.first()
+        updateSettings { it.copy(activeProfileId = profileId, activeSpaceId = space.id) }
+        selectSpace(space.id)
+        statusBanner = "Switched to ${profiles.firstOrNull { it.id == profileId }?.name ?: "Profile"}"
+    }
+
+    fun toggleExtension(extId: String) {
+        val idx = extensions.indexOfFirst { it.id == extId }
+        if (idx >= 0) {
+            extensions[idx] = extensions[idx].copy(enabled = !extensions[idx].enabled)
+            storage.saveExtensions(extensions)
+            webViews[focusedTab?.id]?.reload()
+        }
+    }
+
+    fun addExtension(name: String, matchPattern: String, script: String, css: String) {
+        if (name.isBlank()) return
+        extensions.add(
+            0,
+            ExtensionItem(
+                name = name.trim(),
+                description = "Custom extension",
+                matchPattern = matchPattern.ifBlank { "*://*/*" },
+                script = script,
+                css = css,
+                enabled = true
+            )
+        )
+        storage.saveExtensions(extensions)
+        statusBanner = "Extension added"
+    }
+
+    fun removeExtension(extId: String) {
+        extensions.removeAll { it.id == extId }
+        storage.saveExtensions(extensions)
+    }
+
+    fun getSitePref(host: String): SitePreference =
+        sitePrefs[host.lowercase()] ?: SitePreference(host = host.lowercase(), desktopMode = settings.desktopModeDefault, zoomPercent = settings.defaultZoomPercent)
+
+    fun toggleSiteDesktop(host: String) {
+        val h = host.lowercase()
+        val cur = getSitePref(h)
+        sitePrefs[h] = cur.copy(desktopMode = !cur.desktopMode)
+        storage.saveSitePrefs(sitePrefs.toMap())
+        webViews[focusedTab?.id]?.reload()
+    }
+
+    fun adjustSiteZoom(host: String, delta: Int) {
+        val h = host.lowercase()
+        val cur = getSitePref(h)
+        val next = (cur.zoomPercent + delta).coerceIn(50, 200)
+        sitePrefs[h] = cur.copy(zoomPercent = next)
+        storage.saveSitePrefs(sitePrefs.toMap())
+        webViews[focusedTab?.id]?.settings?.textZoom = next
+    }
+
+    fun toggleSiteKeepAwake(host: String) {
+        val h = host.lowercase()
+        val cur = getSitePref(h)
+        sitePrefs[h] = cur.copy(keepAwake = !cur.keepAwake)
+        storage.saveSitePrefs(sitePrefs.toMap())
+    }
+
+    fun evalDevToolsJs(js: String) {
+        if (js.isBlank()) return
+        consoleLogs.add("> $js")
+        val wv = webViews[focusedTab?.id] ?: return
+        wv.evaluateJavascript(js) { res ->
+            consoleLogs.add("< $res")
+        }
+    }
+
+    fun clearBrowsingData(clearHist: Boolean, clearCookies: Boolean, clearCache: Boolean) {
+        if (clearHist) clearHistory()
+        if (clearCookies) android.webkit.CookieManager.getInstance().removeAllCookies(null)
+        if (clearCache) webViews.values.forEach { it.clearCache(true) }
+        statusBanner = "Browsing data cleared"
+    }
+
+    fun addManualAccount(site: String, url: String, user: String, pass: String) {
+        if (url.isBlank() || pass.isBlank()) return
+        accounts.add(0, SavedAccount(siteName = site.ifBlank { url }, url = url, username = user, password = pass))
+        storage.saveAccounts(accounts)
+        statusBanner = "Account saved"
+    }
+
+    fun deleteAccount(id: String) {
+        accounts.removeAll { it.id == id }
+        storage.saveAccounts(accounts)
     }
 
     fun clearHistory() {
