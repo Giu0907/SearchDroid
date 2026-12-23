@@ -151,6 +151,35 @@ fun WebViewPane(
                             state.fullscreenVideoView = null
                             state.fullscreenVideoCallback = null
                         }
+
+                        override fun onGeolocationPermissionsShowPrompt(
+                            origin: String?,
+                            callback: android.webkit.GeolocationPermissions.Callback?
+                        ) {
+                            if (origin == null || callback == null) return
+                            state.pendingSitePermission = PendingSitePermission(
+                                origin = origin,
+                                description = "access your location",
+                                onAllow = { callback.invoke(origin, true, false); state.pendingSitePermission = null },
+                                onDeny = { callback.invoke(origin, false, false); state.pendingSitePermission = null }
+                            )
+                        }
+
+                        override fun onPermissionRequest(request: android.webkit.PermissionRequest?) {
+                            if (request == null) return
+                            val host = request.origin?.host ?: "This site"
+                            val desc = request.resources.joinToString(", ") {
+                                it.substringAfterLast('.').lowercase()
+                            }
+                            post {
+                                state.pendingSitePermission = PendingSitePermission(
+                                    origin = host,
+                                    description = "use $desc",
+                                    onAllow = { request.grant(request.resources); state.pendingSitePermission = null },
+                                    onDeny = { request.deny(); state.pendingSitePermission = null }
+                                )
+                            }
+                        }
                     }
 
                     webViewClient = object : WebViewClient() {

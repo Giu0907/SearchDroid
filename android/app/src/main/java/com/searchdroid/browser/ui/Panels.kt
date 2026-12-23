@@ -149,7 +149,8 @@ private fun TabsPanel(state: BrowserState) {
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 pinned.forEach { tab ->
                     val isSelected = tab.id == state.activeTabId
@@ -168,6 +169,11 @@ private fun TabsPanel(state: BrowserState) {
                         contentAlignment = Alignment.Center
                     ) {
                         Text(letter, color = p.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                pinned.firstOrNull { it.id == state.activeTabId }?.let { activePin ->
+                    TextButton(onClick = { state.togglePin(activePin.id) }) {
+                        Text("Unpin", color = p.muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -1028,7 +1034,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.10 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.11 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

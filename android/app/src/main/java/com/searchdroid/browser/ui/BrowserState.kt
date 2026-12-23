@@ -35,6 +35,13 @@ data class PendingCredentialPrompt(
     val password: String
 )
 
+data class PendingSitePermission(
+    val origin: String,
+    val description: String,
+    val onAllow: () -> Unit,
+    val onDeny: () -> Unit
+)
+
 class BrowserState(private val context: Context) {
     private val storage = SearchStorage(context)
 
@@ -70,6 +77,7 @@ class BrowserState(private val context: Context) {
     var elementPickerActive by mutableStateOf(false)
     var readerArticle by mutableStateOf<ReaderArticle?>(null)
     var pendingSaveCredential by mutableStateOf<PendingCredentialPrompt?>(null)
+    var pendingSitePermission by mutableStateOf<PendingSitePermission?>(null)
     var statusBanner by mutableStateOf<String?>(null)
     var lastTransferMessage by mutableStateOf<String?>(null)
     var pageProgress by mutableStateOf(0)
@@ -689,6 +697,8 @@ class BrowserState(private val context: Context) {
     fun exportBookmarksHtml(): String = MacTransfer.exportBookmarksHtml(bookmarks)
 
     fun exportHistoryJson(): String = MacTransfer.exportHistoryJson(history)
+
+    fun exportSpacesJson(): String = MacTransfer.exportSpacesJson(profiles, spaces, tabs)
 
     fun goBack() = webViews[focusedTab?.id]?.takeIf { it.canGoBack() }?.goBack()
     fun goForward() = webViews[focusedTab?.id]?.takeIf { it.canGoForward() }?.goForward()

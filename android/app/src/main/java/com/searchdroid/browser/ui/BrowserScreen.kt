@@ -444,6 +444,24 @@ fun BrowserScreen(
                 }
             }
 
+            // Site permission prompt (Camera / Mic / Location)
+            state.pendingSitePermission?.let { perm ->
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.wash)
+                        .border(0.5.dp, p.hairline, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Allow ${perm.origin} to ${perm.description}?", color = p.ink, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = perm.onDeny) { Text("Deny", color = p.muted) }
+                    TextButton(onClick = perm.onAllow) { Text("Allow", color = p.safe) }
+                }
+            }
+
             // Save password prompt
             state.pendingSaveCredential?.let { prompt ->
                 Row(
