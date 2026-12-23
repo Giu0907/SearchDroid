@@ -175,7 +175,7 @@ private fun TabsPanel(state: BrowserState) {
                         .clip(RoundedCornerShape(10.dp))
                         .background(if (isSelected) p.wash else p.ground)
                         .clickable { state.selectTab(tab.id) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = if (state.settings.roomyTabs) 14.dp else 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (tab.isPrivate) {
@@ -465,13 +465,16 @@ private fun DownloadsPanel(state: BrowserState) {
 @Composable
 private fun PasswordsPanel(state: BrowserState, onImportCsv: () -> Unit) {
     val p = LocalSearchPalette.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var query by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
     val filtered = state.accounts.filter {
         query.isBlank() || it.siteName.contains(query, true) || it.url.contains(query, true) || it.username.contains(query, true)
     }
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Passwords Vault", onClose = { state.activePanel = ActivePanel.NONE }) {
-            TextButton(onClick = onImportCsv) { Text("Import CSV", color = p.ink) }
+            TextButton(onClick = { showAddDialog = true }) { Text("+ Add", color = p.ink) }
+            TextButton(onClick = onImportCsv) { Text("Import CSV", color = p.muted) }
         }
         OutlinedTextField(
             value = query,
@@ -495,9 +498,42 @@ private fun PasswordsPanel(state: BrowserState, onImportCsv: () -> Unit) {
                             Text("Fill", color = p.safe)
                         }
                     }
+                    TextButton(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(acc.password))
+                        state.statusBanner = "Password copied"
+                    }) { Text("Copy", color = p.muted, fontSize = 12.sp) }
+                    IconButton(onClick = { state.deleteAccount(acc.id) }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = p.muted, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }
+    }
+
+    if (showAddDialog) {
+        var site by remember { mutableStateOf("") }
+        var url by remember { mutableStateOf(state.focusedTab?.url.orEmpty()) }
+        var user by remember { mutableStateOf("") }
+        var pass by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Add Account") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = site, onValueChange = { site = it }, label = { Text("Site name") }, singleLine = true)
+                    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("URL") }, singleLine = true)
+                    OutlinedTextField(value = user, onValueChange = { user = it }, label = { Text("Username / Email") }, singleLine = true)
+                    OutlinedTextField(value = pass, onValueChange = { pass = it }, label = { Text("Password") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.addManualAccount(site, url, user, pass)
+                    showAddDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -784,6 +820,20 @@ private fun SettingsPanel(
                         )
                     }
                 }
+                if (s.startupMode == StartupMode.HOME) {
+                    var homeUrl by remember(s.homePageUrl) { mutableStateOf(s.homePageUrl) }
+                    OutlinedTextField(
+                        value = homeUrl,
+                        onValueChange = {
+                            homeUrl = it
+                            state.updateSettings { st -> st.copy(homePageUrl = it) }
+                        },
+                        label = { Text("Home page URL") },
+                        placeholder = { Text("https://example.com") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 HorizontalDivider(color = p.hairline)
             }
 
@@ -954,7 +1004,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.6 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.7 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

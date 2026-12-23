@@ -74,6 +74,7 @@ class BrowserState(private val context: Context) {
     var lastTransferMessage by mutableStateOf<String?>(null)
     var pageProgress by mutableStateOf(0)
     var blockedCountForTab by mutableStateOf(0)
+    var onOpenFileChooser: ((android.webkit.ValueCallback<Array<Uri>>) -> Unit)? = null
 
     // Lazy WebView pool: only allocated when a tab is actually visited
     private val webViews = mutableMapOf<String, WebView>()

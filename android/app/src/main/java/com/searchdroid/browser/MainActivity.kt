@@ -23,6 +23,13 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var browserState: BrowserState
 
+    private var fileUploadCallback: android.webkit.ValueCallback<Array<Uri>>? = null
+
+    private val webFileChooserLauncher = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
+        fileUploadCallback?.onReceiveValue(if (uris.isEmpty()) null else uris.toTypedArray())
+        fileUploadCallback = null
+    }
+
     private val importFileLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             try {
@@ -85,6 +92,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         browserState = BrowserState(applicationContext)
+        browserState.onOpenFileChooser = { callback ->
+            fileUploadCallback?.onReceiveValue(null)
+            fileUploadCallback = callback
+            webFileChooserLauncher.launch(arrayOf("*/*"))
+        }
         val sysNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         val initialDark = when (browserState.settings.look) {
             LookMode.SYSTEM -> sysNight

@@ -97,6 +97,17 @@ fun WebViewPane(
                             }
                             return super.onConsoleMessage(consoleMessage)
                         }
+
+                        override fun onShowFileChooser(
+                            webView: WebView?,
+                            filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
+                            fileChooserParams: FileChooserParams?
+                        ): Boolean {
+                            if (filePathCallback == null) return false
+                            val handler = state.onOpenFileChooser ?: return false
+                            handler(filePathCallback)
+                            return true
+                        }
                     }
 
                     webViewClient = object : WebViewClient() {
