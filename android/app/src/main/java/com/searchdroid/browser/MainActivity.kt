@@ -49,8 +49,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         browserState = BrowserState(applicationContext)
+        val sysNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val initialDark = when (browserState.settings.look) {
+            LookMode.SYSTEM -> sysNight
+            LookMode.LIGHT -> false
+            LookMode.DARK -> true
+        }
+        val initialStyle = if (initialDark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = initialStyle, navigationBarStyle = initialStyle)
         handleIntentUrl(intent)
 
         setContent {
