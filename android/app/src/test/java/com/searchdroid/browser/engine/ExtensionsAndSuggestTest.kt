@@ -44,4 +44,22 @@ class ExtensionsAndSuggestTest {
         val parsed = EngineSuggest.parseSuggestions(raw)
         assertEquals(listOf("android studio", "android auto", "android 15"), parsed)
     }
+
+    @Test
+    fun parsesUserscriptMetadataHeaders() {
+        val code = """
+            // ==UserScript==
+            // @name Auto Dark Mode
+            // @description Forces dark background
+            // @match *://*.example.com/*
+            // @run-at document-start
+            // ==/UserScript==
+            console.log('ready');
+        """.trimIndent()
+        val ext = ExtensionsEngine.parseUserscript(code)
+        assertEquals("Auto Dark Mode", ext.name)
+        assertEquals("Forces dark background", ext.description)
+        assertEquals("*://*.example.com/*", ext.matchPattern)
+        assertTrue(ext.runAtStart)
+    }
 }

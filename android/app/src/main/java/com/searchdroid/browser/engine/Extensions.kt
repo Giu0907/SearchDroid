@@ -103,4 +103,28 @@ object ExtensionsEngine {
         }
         return sb.toString()
     }
+
+    fun parseUserscript(rawCode: String, fallbackName: String = "Userscript"): ExtensionItem {
+        var name = fallbackName
+        var desc = ""
+        var match = "*://*/*"
+        var runAtStart = false
+        rawCode.lineSequence().take(60).forEach { line ->
+            val t = line.trim()
+            when {
+                t.startsWith("// @name ") -> name = t.removePrefix("// @name ").trim().ifEmpty { name }
+                t.startsWith("// @description ") -> desc = t.removePrefix("// @description ").trim()
+                t.startsWith("// @match ") -> match = t.removePrefix("// @match ").trim().ifEmpty { match }
+                t.startsWith("// @run-at ") && t.contains("document-start", true) -> runAtStart = true
+            }
+        }
+        return ExtensionItem(
+            name = name,
+            description = desc,
+            matchPattern = match,
+            script = rawCode,
+            enabled = true,
+            runAtStart = runAtStart
+        )
+    }
 }

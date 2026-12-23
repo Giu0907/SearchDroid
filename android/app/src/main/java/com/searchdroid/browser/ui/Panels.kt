@@ -785,10 +785,12 @@ private fun ReaderPanel(state: BrowserState) {
 private fun ExtensionsPanel(state: BrowserState) {
     val p = LocalSearchPalette.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var showUrlDialog by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Extensions", onClose = { state.activePanel = ActivePanel.NONE }) {
-            TextButton(onClick = { showAddDialog = true }) { Text("+ Add", color = p.ink) }
+            TextButton(onClick = { showUrlDialog = true }) { Text("From URL", color = p.muted, fontSize = 12.sp) }
+            TextButton(onClick = { showAddDialog = true }) { Text("+ Add", color = p.ink, fontSize = 12.sp) }
         }
         LazyColumn(
             modifier = Modifier.weight(1f).padding(16.dp),
@@ -844,6 +846,30 @@ private fun ExtensionsPanel(state: BrowserState) {
                 }) { Text("Add") }
             },
             dismissButton = { TextButton(onClick = { showAddDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showUrlDialog) {
+        var urlInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showUrlDialog = false },
+            title = { Text("Install Userscript from URL") },
+            text = {
+                OutlinedTextField(
+                    value = urlInput,
+                    onValueChange = { urlInput = it },
+                    label = { Text("Raw .user.js URL") },
+                    placeholder = { Text("https://.../script.user.js") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.installExtensionFromUrl(urlInput)
+                    showUrlDialog = false
+                }) { Text("Install") }
+            },
+            dismissButton = { TextButton(onClick = { showUrlDialog = false }) { Text("Cancel") } }
         )
     }
 }
@@ -1212,7 +1238,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.29 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.30 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

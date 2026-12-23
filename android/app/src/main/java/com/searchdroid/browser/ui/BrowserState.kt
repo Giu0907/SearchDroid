@@ -642,6 +642,38 @@ class BrowserState(private val context: Context) {
         storage.saveExtensions(extensions)
     }
 
+    fun installExtensionFromUrl(url: String) {
+        val clean = url.trim()
+        if (!clean.startsWith("http://", true) && !clean.startsWith("https://", true)) {
+            statusBanner = "Invalid extension URL"
+            return
+        }
+        statusBanner = "Downloading extension..."
+        Thread {
+            try {
+                val conn = (java.net.URL(clean).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 8000
+                }
+                val code = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val ext = com.searchdroid.browser.engine.ExtensionsEngine.parseUserscript(
+                    code,
+                    clean.substringAfterLast('/').substringBefore('?').ifBlank { "Userscript" }
+                )
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    extensions.add(0, ext)
+                    storage.saveExtensions(extensions)
+                    statusBanner = "Installed ${ext.name}"
+                }
+            } catch (e: Exception) {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    statusBanner = "Install failed: ${e.message}"
+                }
+            }
+        }.start()
+    }
+
     fun getSitePref(host: String): SitePreference =
         sitePrefs[host.lowercase()] ?: SitePreference(host = host.lowercase(), desktopMode = settings.desktopModeDefault, zoomPercent = settings.defaultZoomPercent)
 
