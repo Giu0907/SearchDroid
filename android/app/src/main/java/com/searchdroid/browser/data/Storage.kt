@@ -83,6 +83,7 @@ class SearchStorage(private val context: Context) {
                 desktopModeDefault = j.optBoolean("desktopModeDefault", false),
                 customUserAgent = j.optString("customUserAgent", ""),
                 javascriptEnabled = j.optBoolean("javascriptEnabled", true),
+                loadImages = j.optBoolean("loadImages", true),
                 blockThirdPartyCookies = j.optBoolean("blockThirdPartyCookies", true),
                 autoPlayAllowed = j.optBoolean("autoPlayAllowed", false),
                 offerSavePasswords = j.optBoolean("offerSavePasswords", true),
@@ -130,6 +131,7 @@ class SearchStorage(private val context: Context) {
             put("desktopModeDefault", s.desktopModeDefault)
             put("customUserAgent", s.customUserAgent)
             put("javascriptEnabled", s.javascriptEnabled)
+            put("loadImages", s.loadImages)
             put("blockThirdPartyCookies", s.blockThirdPartyCookies)
             put("autoPlayAllowed", s.autoPlayAllowed)
             put("offerSavePasswords", s.offerSavePasswords)

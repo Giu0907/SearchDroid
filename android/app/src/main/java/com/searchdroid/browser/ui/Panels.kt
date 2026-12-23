@@ -1098,6 +1098,9 @@ private fun SettingsPanel(
                 SettingSwitch("Allow JavaScript", s.javascriptEnabled) { v ->
                     state.updateSettings { it.copy(javascriptEnabled = v) }
                 }
+                SettingSwitch("Load images (off = Low-Data Mode)", s.loadImages) { v ->
+                    state.updateSettings { it.copy(loadImages = v) }
+                }
                 SettingSwitch("Allow media auto-play", s.autoPlayAllowed) { v ->
                     state.updateSettings { it.copy(autoPlayAllowed = v) }
                 }
@@ -1238,7 +1241,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.30 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.31 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

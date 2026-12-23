@@ -864,6 +864,7 @@ class BrowserState(private val context: Context) {
     fun goBack() = webViews[focusedTab?.id]?.takeIf { it.canGoBack() }?.goBack()
     fun goForward() = webViews[focusedTab?.id]?.takeIf { it.canGoForward() }?.goForward()
     fun reload() = webViews[focusedTab?.id]?.reload()
+    fun scrollToTop() = webViews[focusedTab?.id]?.scrollTo(0, 0)
     fun findNext(query: String, forward: Boolean = true) {
         val wv = webViews[focusedTab?.id] ?: return
         wv.setFindListener { active, total, _ ->

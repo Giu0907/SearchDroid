@@ -73,6 +73,7 @@ data class BrowserSettings(
     val desktopModeDefault: Boolean = false,
     val customUserAgent: String = "",
     val javascriptEnabled: Boolean = true,
+    val loadImages: Boolean = true,
     val blockThirdPartyCookies: Boolean = true,
     val autoPlayAllowed: Boolean = false,
     val offerSavePasswords: Boolean = true,

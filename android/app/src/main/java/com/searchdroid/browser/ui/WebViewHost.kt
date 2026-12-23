@@ -366,6 +366,8 @@ fun WebViewPane(
         },
         update = { wv ->
             wv.settings.javaScriptEnabled = state.settings.javascriptEnabled
+            wv.settings.loadsImagesAutomatically = state.settings.loadImages
+            wv.settings.blockNetworkImage = !state.settings.loadImages
             wv.settings.mediaPlaybackRequiresUserGesture = !state.settings.autoPlayAllowed
             CookieManager.getInstance().setAcceptThirdPartyCookies(wv, !state.settings.blockThirdPartyCookies)
             if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {

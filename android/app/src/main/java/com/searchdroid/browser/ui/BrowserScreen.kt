@@ -281,6 +281,10 @@ fun BrowserScreen(
                                 menuExpanded = false
                                 state.translateCurrentPage()
                             })
+                            DropdownMenuItem(text = { Text("Scroll to Top") }, onClick = {
+                                menuExpanded = false
+                                state.scrollToTop()
+                            })
                         }
                         DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
                         DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })
