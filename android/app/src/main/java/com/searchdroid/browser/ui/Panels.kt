@@ -716,6 +716,7 @@ private fun DevToolsPanel(state: BrowserState) {
     var jsInput by remember { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("DevTools Console", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = { state.viewPageSource() }) { Text("Source", color = p.ink) }
             TextButton(onClick = { state.consoleLogs.clear() }) { Text("Clear", color = p.muted) }
         }
         LazyColumn(
@@ -893,11 +894,23 @@ private fun SettingsPanel(
                     SearchEngineOption.entries.forEach { engine ->
                         SearchChoicePill(
                             label = engine.label,
-                            selected = s.searchEngine == engine,
-                            onClick = { state.updateSettings { it.copy(searchEngine = engine) } }
+                            selected = s.searchEngine == engine && s.customSearchUrl.isBlank(),
+                            onClick = { state.updateSettings { it.copy(searchEngine = engine, customSearchUrl = "") } }
                         )
                     }
                 }
+                var customSearch by remember(s.customSearchUrl) { mutableStateOf(s.customSearchUrl) }
+                OutlinedTextField(
+                    value = customSearch,
+                    onValueChange = {
+                        customSearch = it
+                        state.updateSettings { st -> st.copy(customSearchUrl = it) }
+                    },
+                    label = { Text("Custom search URL (use %s for query)") },
+                    placeholder = { Text("https://startpage.com/sp/search?q=%s") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 SettingSwitch("Suggestions from your search engine", s.searchSuggestions) { v ->
                     state.updateSettings { it.copy(searchSuggestions = v) }
                 }
@@ -1015,7 +1028,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.9 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.10 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

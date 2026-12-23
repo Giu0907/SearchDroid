@@ -135,4 +135,27 @@ class MacTransferTest {
         ) { _, _, _, _, _, _, _, accs -> accCount = accs?.size ?: 0 }
         assertEquals(1, accCount)
     }
+
+    @Test
+    fun exportsBookmarksHtmlHistoryAndSpacesJson() {
+        val bmHtml = MacTransfer.exportBookmarksHtml(
+            listOf(com.searchdroid.browser.model.BookmarkItem(title = "Search", url = "https://searchbrowser.app"))
+        )
+        assertTrue(bmHtml.contains("NETSCAPE-Bookmark-file-1"))
+        assertTrue(bmHtml.contains("https://searchbrowser.app"))
+
+        val histJson = MacTransfer.exportHistoryJson(
+            listOf(com.searchdroid.browser.model.HistoryEntry(url = "https://example.com", title = "Example", visitsCount = 3))
+        )
+        assertTrue(histJson.contains("\"data_type\": \"history\""))
+        assertTrue(histJson.contains("https://example.com"))
+
+        val spJson = MacTransfer.exportSpacesJson(
+            profiles = listOf(ProfileItem("p1", "Personal")),
+            spaces = listOf(SpaceItem("s1", "Work", colour = 2, profileId = "p1")),
+            tabs = listOf(com.searchdroid.browser.model.TabItem(url = "https://github.com", title = "GitHub", isPinned = true, spaceId = "s1"))
+        )
+        assertTrue(spJson.contains("\"format\": \"search-spaces\""))
+        assertTrue(spJson.contains("https://github.com"))
+    }
 }

@@ -76,6 +76,7 @@ class SearchStorage(private val context: Context) {
                 customFilters = j.optString("customFilters", ""),
                 filterSubscriptions = subs,
                 searchEngine = SearchEngineOption.fromLabel(j.optString("searchEngine", "Google")),
+                customSearchUrl = j.optString("customSearchUrl", ""),
                 searchSuggestions = j.optBoolean("searchSuggestions", true),
                 blankWallStyle = BlankWallStyle.fromLabel(j.optString("blankWallStyle", "Plain")),
                 defaultZoomPercent = j.optInt("defaultZoomPercent", 100),
@@ -119,6 +120,7 @@ class SearchStorage(private val context: Context) {
             put("customFilters", s.customFilters)
             put("filterSubscriptions", JSONArray(s.filterSubscriptions))
             put("searchEngine", s.searchEngine.label)
+            put("customSearchUrl", s.customSearchUrl)
             put("searchSuggestions", s.searchSuggestions)
             put("blankWallStyle", s.blankWallStyle.label)
             put("defaultZoomPercent", s.defaultZoomPercent)

@@ -380,6 +380,40 @@ object MacTransfer {
         return root.toString(2)
     }
 
+    fun exportSpacesJson(profiles: List<ProfileItem>, spaces: List<SpaceItem>, tabs: List<TabItem>): String {
+        val root = JSONObject().apply {
+            put("format", "search-spaces")
+            put("version", 1)
+            put("profiles", JSONArray().apply {
+                profiles.forEach { prof ->
+                    put(JSONObject().apply {
+                        put("name", prof.name)
+                        put("spaces", JSONArray().apply {
+                            spaces.filter { it.profileId == prof.id }.forEach { sp ->
+                                val spTabs = tabs.filter { !it.isPrivate && it.spaceId == sp.id }
+                                put(JSONObject().apply {
+                                    put("name", sp.name)
+                                    put("colour", sp.colour)
+                                    put("pins", JSONArray().apply {
+                                        spTabs.filter { it.isPinned }.forEach { t ->
+                                            put(JSONObject().put("title", t.title).put("url", t.url))
+                                        }
+                                    })
+                                    put("tabs", JSONArray().apply {
+                                        spTabs.filter { !it.isPinned }.forEach { t ->
+                                            put(JSONObject().put("title", t.title).put("url", t.url))
+                                        }
+                                    })
+                                })
+                            }
+                        })
+                    })
+                }
+            })
+        }
+        return root.toString(2)
+    }
+
     private fun importFullBackup(
         root: JSONObject,
         onApply: (

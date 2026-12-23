@@ -66,6 +66,7 @@ data class BrowserSettings(
     val customFilters: String = "",
     val filterSubscriptions: List<String> = emptyList(),
     val searchEngine: SearchEngineOption = SearchEngineOption.GOOGLE,
+    val customSearchUrl: String = "",
     val searchSuggestions: Boolean = true,
     val blankWallStyle: BlankWallStyle = BlankWallStyle.PLAIN,
     val defaultZoomPercent: Int = 100,

@@ -295,6 +295,10 @@ class BrowserState(private val context: Context) {
             return "https://$input"
         }
         val encoded = URLEncoder.encode(input, "UTF-8")
+        val custom = settings.customSearchUrl.trim()
+        if (custom.contains("%s") && (custom.startsWith("http://", true) || custom.startsWith("https://", true))) {
+            return custom.replace("%s", encoded)
+        }
         return settings.searchEngine.searchUrlTemplate.replace("%s", encoded)
     }
 
@@ -590,6 +594,17 @@ class BrowserState(private val context: Context) {
         val wv = webViews[focusedTab?.id] ?: return
         wv.evaluateJavascript(js) { res ->
             consoleLogs.add("< $res")
+        }
+    }
+
+    fun viewPageSource() {
+        val wv = webViews[focusedTab?.id] ?: return
+        wv.evaluateJavascript("document.documentElement.outerHTML") { raw ->
+            val unescaped = runCatching {
+                if (raw.startsWith("\"") && raw.endsWith("\"")) JSONObject("{\"v\":$raw}").getString("v") else raw
+            }.getOrDefault(raw)
+            consoleLogs.add("--- PAGE SOURCE (${unescaped.length} chars) ---")
+            consoleLogs.add(unescaped.take(4000))
         }
     }
 
