@@ -8,14 +8,16 @@ A lightweight, fast Android port of **Search** in Kotlin + Jetpack Compose + And
 |---|---|---|---|
 | ![Home](.github/android-home.png) | ![Page](.github/android-page.png) | ![Tabs Dark](.github/android-dark-tabs.png) | ![Settings Dark](.github/android-dark-settings.png) |
 
-### Mac → Android Transfer (Bring Things Over)
-Open **Menu → Settings & Mac Import → Import Mac File** to import directly from macOS Search exports:
-- `Search Settings.json` (`search-settings` v1) — appearance, tabs, shield & custom filters
-- `Spaces.json` (`search-spaces` v1) — profiles, spaces, colors, pins, and open tabs
-- `History.json` (`history` v1)
-- `Search Bookmarks.html` (Netscape HTML bookmarks)
-- `Curtain.json` (per-host hidden element CSS selectors)
-- `Passwords.csv` (`name,url,username,password`)
+### Mac → Android Transfer (1-Step Easy Method)
+1. **On your Mac**, run the helper script to bundle everything into one file on your Desktop (and auto-push via USB if your phone is connected with `adb`):
+   ```sh
+   python3 scripts/export-to-android.py
+   ```
+   *(Optional: pass a passwords CSV from Safari/Chrome/Mac Passwords, e.g. `python3 scripts/export-to-android.py ~/Desktop/Passwords.csv`.)*
+2. **Send `SearchDroid-Mac-Transfer.json`** to your Android phone (via USB, Google Drive, Telegram, Nearby Share, etc.).
+3. **In SearchDroid on Android**, open **Menu (`⋮`) → Settings & Mac Import → Import Mac File** and select `SearchDroid-Mac-Transfer.json`.
+
+You can also import individual files exported from Mac Search (`Search Settings.json`, `Spaces.json`, `History.json`, `Search Bookmarks.html`, `Curtain.json`, `Passwords.csv`) or tap **Export Backup** to save everything in one JSON file.
 
 ### Building the Android App
 - Requires JDK 17, Android SDK 34, and Gradle 8.7

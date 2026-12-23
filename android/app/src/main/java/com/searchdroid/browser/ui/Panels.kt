@@ -508,9 +508,12 @@ private fun SettingsPanel(
             // Mac -> Android Transfer
             Text("Bring Things Over (Mac → Android)", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Text(
-                "Import Search Settings.json, Spaces.json, History.json, Bookmarks.html, Curtain.json, or Passwords.csv exported from Mac Search.",
+                "1. On Mac, run `python3 scripts/export-to-android.py` (creates SearchDroid-Mac-Transfer.json on Desktop) or export files from Mac Search.\n" +
+                    "2. Send the file to your phone (USB, Drive, Telegram, etc.).\n" +
+                    "3. Tap Import Mac File below to restore Settings, Spaces, Tabs, Bookmarks, History & Passwords.",
                 color = p.muted,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                lineHeight = 17.sp
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
