@@ -612,6 +612,28 @@ fun BrowserScreen(
             omniboxBar()
         }
     }
+
+    state.pendingJsDialog?.let { dlg ->
+        var promptInput by remember(dlg) { mutableStateOf(dlg.defaultValue) }
+        AlertDialog(
+            onDismissRequest = dlg.onCancel,
+            title = { Text(dlg.host) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(dlg.message)
+                    if (dlg.kind == "prompt") {
+                        OutlinedTextField(value = promptInput, onValueChange = { promptInput = it }, singleLine = true)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dlg.onConfirm(if (dlg.kind == "prompt") promptInput else null) }) { Text("OK") }
+            },
+            dismissButton = if (dlg.kind != "alert") {
+                { TextButton(onClick = dlg.onCancel) { Text("Cancel") } }
+            } else null
+        )
+    }
 }
 
 @Composable

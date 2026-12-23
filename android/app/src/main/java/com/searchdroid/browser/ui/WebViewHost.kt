@@ -180,6 +180,49 @@ fun WebViewPane(
                                 )
                             }
                         }
+
+                        override fun onJsAlert(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {
+                            val host = runCatching { Uri.parse(url.orEmpty()).host }.getOrNull() ?: "Page"
+                            state.pendingJsDialog = PendingJsDialog(
+                                kind = "alert",
+                                host = host,
+                                message = message.orEmpty(),
+                                onConfirm = { result?.confirm(); state.pendingJsDialog = null },
+                                onCancel = { result?.cancel(); state.pendingJsDialog = null }
+                            )
+                            return true
+                        }
+
+                        override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: android.webkit.JsResult?): Boolean {
+                            val host = runCatching { Uri.parse(url.orEmpty()).host }.getOrNull() ?: "Page"
+                            state.pendingJsDialog = PendingJsDialog(
+                                kind = "confirm",
+                                host = host,
+                                message = message.orEmpty(),
+                                onConfirm = { result?.confirm(); state.pendingJsDialog = null },
+                                onCancel = { result?.cancel(); state.pendingJsDialog = null }
+                            )
+                            return true
+                        }
+
+                        override fun onJsPrompt(
+                            view: WebView?,
+                            url: String?,
+                            message: String?,
+                            defaultValue: String?,
+                            result: android.webkit.JsPromptResult?
+                        ): Boolean {
+                            val host = runCatching { Uri.parse(url.orEmpty()).host }.getOrNull() ?: "Page"
+                            state.pendingJsDialog = PendingJsDialog(
+                                kind = "prompt",
+                                host = host,
+                                message = message.orEmpty(),
+                                defaultValue = defaultValue.orEmpty(),
+                                onConfirm = { value -> result?.confirm(value.orEmpty()); state.pendingJsDialog = null },
+                                onCancel = { result?.cancel(); state.pendingJsDialog = null }
+                            )
+                            return true
+                        }
                     }
 
                     webViewClient = object : WebViewClient() {

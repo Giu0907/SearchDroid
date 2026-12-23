@@ -42,6 +42,15 @@ data class PendingSitePermission(
     val onDeny: () -> Unit
 )
 
+data class PendingJsDialog(
+    val kind: String, // "alert", "confirm", "prompt"
+    val host: String,
+    val message: String,
+    val defaultValue: String = "",
+    val onConfirm: (String?) -> Unit,
+    val onCancel: () -> Unit
+)
+
 class BrowserState(private val context: Context) {
     private val storage = SearchStorage(context)
 
@@ -78,6 +87,7 @@ class BrowserState(private val context: Context) {
     var readerArticle by mutableStateOf<ReaderArticle?>(null)
     var pendingSaveCredential by mutableStateOf<PendingCredentialPrompt?>(null)
     var pendingSitePermission by mutableStateOf<PendingSitePermission?>(null)
+    var pendingJsDialog by mutableStateOf<PendingJsDialog?>(null)
     var statusBanner by mutableStateOf<String?>(null)
     var lastTransferMessage by mutableStateOf<String?>(null)
     var pageProgress by mutableStateOf(0)
