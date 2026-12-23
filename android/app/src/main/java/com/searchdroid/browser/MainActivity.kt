@@ -167,7 +167,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntentUrl(intent: Intent?) {
-        val url = intent?.dataString ?: return
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_PROCESS_TEXT -> {
+                val selected = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()
+                if (!selected.isNullOrBlank()) {
+                    browserState.newTab(url = browserState.resolveUrlOrSearch(selected))
+                }
+                return
+            }
+            Intent.ACTION_WEB_SEARCH -> {
+                val q = intent.getStringExtra(android.app.SearchManager.QUERY)?.trim()
+                if (!q.isNullOrBlank()) {
+                    browserState.newTab(url = browserState.resolveUrlOrSearch(q))
+                }
+                return
+            }
+        }
+        val url = intent.dataString ?: return
         if (url.startsWith("http://", true) || url.startsWith("https://", true)) {
             browserState.newTab(url = url)
         }
