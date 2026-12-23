@@ -51,6 +51,13 @@ data class PendingJsDialog(
     val onCancel: () -> Unit
 )
 
+data class PendingSslWarning(
+    val host: String,
+    val reason: String,
+    val onProceed: () -> Unit,
+    val onCancel: () -> Unit
+)
+
 class BrowserState(private val context: Context) {
     private val storage = SearchStorage(context)
 
@@ -88,6 +95,7 @@ class BrowserState(private val context: Context) {
     var pendingSaveCredential by mutableStateOf<PendingCredentialPrompt?>(null)
     var pendingSitePermission by mutableStateOf<PendingSitePermission?>(null)
     var pendingJsDialog by mutableStateOf<PendingJsDialog?>(null)
+    var pendingSslWarning by mutableStateOf<PendingSslWarning?>(null)
     var statusBanner by mutableStateOf<String?>(null)
     var lastTransferMessage by mutableStateOf<String?>(null)
     var pageProgress by mutableStateOf(0)

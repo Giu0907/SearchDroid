@@ -634,6 +634,20 @@ fun BrowserScreen(
             } else null
         )
     }
+
+    state.pendingSslWarning?.let { ssl ->
+        AlertDialog(
+            onDismissRequest = ssl.onCancel,
+            title = { Text("Connection Not Private") },
+            text = { Text("${ssl.host}: ${ssl.reason}\n\nProceeding may expose your data.") },
+            confirmButton = {
+                TextButton(onClick = ssl.onCancel) { Text("Go Back (Safe)", color = p.ink, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = ssl.onProceed) { Text("Proceed anyway", color = p.unsafe) }
+            }
+        )
+    }
 }
 
 @Composable

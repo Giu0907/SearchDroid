@@ -308,6 +308,28 @@ fun WebViewPane(
                                     view.evaluateJavascript(ExtensionsEngine.buildInjectionJs(ext), null)
                                 }
                         }
+
+                        override fun onReceivedSslError(
+                            view: WebView?,
+                            handler: android.webkit.SslErrorHandler?,
+                            error: android.net.http.SslError?
+                        ) {
+                            val host = runCatching { Uri.parse(error?.url.orEmpty()).host }.getOrNull() ?: "This site"
+                            val reason = when (error?.primaryError) {
+                                android.net.http.SslError.SSL_EXPIRED -> "Certificate has expired."
+                                android.net.http.SslError.SSL_IDMISMATCH -> "Certificate hostname mismatch."
+                                android.net.http.SslError.SSL_UNTRUSTED -> "Certificate authority is not trusted."
+                                else -> "Connection certificate is not valid."
+                            }
+                            view?.post {
+                                state.pendingSslWarning = PendingSslWarning(
+                                    host = host,
+                                    reason = reason,
+                                    onProceed = { handler?.proceed(); state.pendingSslWarning = null },
+                                    onCancel = { handler?.cancel(); state.pendingSslWarning = null }
+                                )
+                            }
+                        }
                     }
 
                     setDownloadListener { dlUrl, userAgent, contentDisposition, mimeType, _ ->
