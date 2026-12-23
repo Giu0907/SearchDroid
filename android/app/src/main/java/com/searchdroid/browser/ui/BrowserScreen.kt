@@ -240,6 +240,11 @@ fun BrowserScreen(
                         if (state.closedTabs.isNotEmpty()) {
                             DropdownMenuItem(text = { Text("Reopen Closed Tab") }, onClick = { menuExpanded = false; state.reopenClosedTab() })
                         }
+                        DropdownMenuItem(text = { Text("Paste & Go") }, onClick = {
+                            menuExpanded = false
+                            val clip = clipboard.getText()?.text?.trim().orEmpty()
+                            if (clip.isNotEmpty()) state.navigate(clip) else state.statusBanner = "Clipboard is empty"
+                        })
                         if (currentUrl.isNotBlank()) {
                             DropdownMenuItem(text = { Text("Copy Address") }, onClick = {
                                 menuExpanded = false
@@ -253,6 +258,10 @@ fun BrowserScreen(
                                     putExtra(android.content.Intent.EXTRA_TEXT, currentUrl)
                                 }
                                 context.startActivity(android.content.Intent.createChooser(share, "Share"))
+                            })
+                            DropdownMenuItem(text = { Text("Print / Save as PDF") }, onClick = {
+                                menuExpanded = false
+                                state.printCurrentPage(context)
                             })
                         }
                         DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })

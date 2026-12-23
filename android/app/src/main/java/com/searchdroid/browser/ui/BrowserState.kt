@@ -244,6 +244,14 @@ class BrowserState(private val context: Context) {
         statusBanner = "Reloaded from origin"
     }
 
+    fun printCurrentPage(activityContext: Context) {
+        val wv = webViews[focusedTab?.id] ?: return
+        val printManager = activityContext.getSystemService(Context.PRINT_SERVICE) as? android.print.PrintManager ?: return
+        val jobName = (focusedTab?.title?.takeIf { it.isNotBlank() } ?: "Search Page")
+        val adapter = wv.createPrintDocumentAdapter(jobName)
+        printManager.print(jobName, adapter, android.print.PrintAttributes.Builder().build())
+    }
+
     fun togglePin(tabId: String) {
         val idx = tabs.indexOfFirst { it.id == tabId }
         if (idx >= 0) {
