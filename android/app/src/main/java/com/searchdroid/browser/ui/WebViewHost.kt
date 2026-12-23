@@ -52,6 +52,7 @@ fun WebViewPane(
                         displayZoomControls = false
                         mediaPlaybackRequiresUserGesture = !state.settings.autoPlayAllowed
                         mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        allowFileAccess = true
                         textZoom = state.settings.defaultZoomPercent
                         setSupportMultipleWindows(true)
                         javaScriptCanOpenWindowsAutomatically = true

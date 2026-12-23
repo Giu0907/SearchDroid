@@ -277,6 +277,10 @@ fun BrowserScreen(
                                 menuExpanded = false
                                 state.printCurrentPage(context)
                             })
+                            DropdownMenuItem(text = { Text("Save Page Offline") }, onClick = {
+                                menuExpanded = false
+                                state.saveCurrentPageOffline(context)
+                            })
                             DropdownMenuItem(text = { Text("Translate Page (${state.settings.translateTargetLang.uppercase()})") }, onClick = {
                                 menuExpanded = false
                                 state.translateCurrentPage()

@@ -262,6 +262,34 @@ class BrowserState(private val context: Context) {
         printManager.print(jobName, adapter, android.print.PrintAttributes.Builder().build())
     }
 
+    fun saveCurrentPageOffline(activityContext: Context) {
+        val wv = webViews[focusedTab?.id] ?: return
+        val rawTitle = (focusedTab?.title?.takeIf { it.isNotBlank() } ?: "offline_page")
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            .take(40)
+            .ifBlank { "offline_page" }
+        val dir = java.io.File(activityContext.filesDir, "Search/Offline").apply { mkdirs() }
+        val file = java.io.File(dir, "${rawTitle}_${System.currentTimeMillis()}.mht")
+        wv.saveWebArchive(file.absolutePath, false) { savedPath ->
+            if (!savedPath.isNullOrBlank()) {
+                val savedFile = java.io.File(savedPath)
+                downloads.add(
+                    0,
+                    DownloadItem(
+                        fileName = savedFile.name,
+                        url = "file://$savedPath",
+                        mimeType = "multipart/related",
+                        status = "Offline Page"
+                    )
+                )
+                storage.saveDownloads(downloads)
+                statusBanner = "Saved offline: ${savedFile.name}"
+            } else {
+                statusBanner = "Could not save offline page"
+            }
+        }
+    }
+
     fun translateCurrentPage() {
         val url = focusedTab?.url ?: return
         if (!url.startsWith("http", true)) return
@@ -364,7 +392,7 @@ class BrowserState(private val context: Context) {
     }
 
     fun resolveUrlOrSearch(input: String): String {
-        if (input.startsWith("http://", true) || input.startsWith("https://", true) || input.startsWith("about:", true)) {
+        if (input.startsWith("http://", true) || input.startsWith("https://", true) || input.startsWith("about:", true) || input.startsWith("file://", true)) {
             return input
         }
         // Quick search bangs (!yt, !w, !gh, !ddg, !g, !b)
@@ -843,6 +871,10 @@ class BrowserState(private val context: Context) {
     }
 
     fun removeDownload(id: String) {
+        val target = downloads.firstOrNull { it.id == id }
+        if (target != null && target.url.startsWith("file://")) {
+            runCatching { java.io.File(target.url.removePrefix("file://")).delete() }
+        }
         downloads.removeAll { it.id == id }
         storage.saveDownloads(downloads)
     }

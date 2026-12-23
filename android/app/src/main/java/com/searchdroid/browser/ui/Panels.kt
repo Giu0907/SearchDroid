@@ -599,10 +599,17 @@ private fun DownloadsPanel(state: BrowserState) {
                             Text(d.fileName, color = p.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${d.status} · ${d.url}", color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        TextButton(onClick = {
-                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(d.url))
-                            state.statusBanner = "Download URL copied"
-                        }) { Text("Copy", color = p.muted, fontSize = 11.5.sp) }
+                        if (d.url.startsWith("file://")) {
+                            TextButton(onClick = {
+                                state.navigate(d.url)
+                                state.activePanel = ActivePanel.NONE
+                            }) { Text("Open", color = p.ink, fontSize = 11.5.sp) }
+                        } else {
+                            TextButton(onClick = {
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(d.url))
+                                state.statusBanner = "Download URL copied"
+                            }) { Text("Copy", color = p.muted, fontSize = 11.5.sp) }
+                        }
                         IconButton(onClick = { state.removeDownload(d.id) }, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.Delete, contentDescription = "Remove", tint = p.muted, modifier = Modifier.size(16.dp))
                         }
@@ -1355,7 +1362,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.34 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.35 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
