@@ -1072,6 +1072,14 @@ private fun SettingsPanel(
                 SettingSwitch("Allow media auto-play", s.autoPlayAllowed) { v ->
                     state.updateSettings { it.copy(autoPlayAllowed = v) }
                 }
+                Text("Translate pages to", color = p.muted, fontSize = 12.5.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("it" to "IT", "en" to "EN", "es" to "ES", "fr" to "FR", "de" to "DE").forEach { (code, label) ->
+                        SearchChoicePill(label, s.translateTargetLang == code) {
+                            state.updateSettings { it.copy(translateTargetLang = code) }
+                        }
+                    }
+                }
                 HorizontalDivider(color = p.hairline)
             }
 
@@ -1201,7 +1209,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.25 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.26 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

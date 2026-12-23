@@ -79,6 +79,7 @@ data class BrowserSettings(
     val readerFontSize: Int = 17,
     val readerSerif: Boolean = false,
     val readerTheme: String = "auto",
+    val translateTargetLang: String = "it",
     val addressBarAtTop: Boolean = false,
     val showOnlySiteInOmnibox: Boolean = true,
     val activeProfileId: String = "default",

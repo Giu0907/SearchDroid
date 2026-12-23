@@ -263,6 +263,10 @@ fun BrowserScreen(
                                 menuExpanded = false
                                 state.printCurrentPage(context)
                             })
+                            DropdownMenuItem(text = { Text("Translate Page (${state.settings.translateTargetLang.uppercase()})") }, onClick = {
+                                menuExpanded = false
+                                state.translateCurrentPage()
+                            })
                         }
                         DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
                         DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })

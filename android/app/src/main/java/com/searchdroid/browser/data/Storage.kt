@@ -89,6 +89,7 @@ class SearchStorage(private val context: Context) {
                 readerFontSize = j.optInt("readerFontSize", 17),
                 readerSerif = j.optBoolean("readerSerif", false),
                 readerTheme = j.optString("readerTheme", "auto"),
+                translateTargetLang = j.optString("translateTargetLang", "it"),
                 addressBarAtTop = j.optBoolean("addressBarAtTop", false),
                 showOnlySiteInOmnibox = j.optBoolean("showOnlySiteInOmnibox", true),
                 activeProfileId = j.optString("activeProfileId", "default"),
@@ -134,6 +135,7 @@ class SearchStorage(private val context: Context) {
             put("readerFontSize", s.readerFontSize)
             put("readerSerif", s.readerSerif)
             put("readerTheme", s.readerTheme)
+            put("translateTargetLang", s.translateTargetLang)
             put("addressBarAtTop", s.addressBarAtTop)
             put("showOnlySiteInOmnibox", s.showOnlySiteInOmnibox)
             put("activeProfileId", s.activeProfileId)

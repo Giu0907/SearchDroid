@@ -254,6 +254,14 @@ class BrowserState(private val context: Context) {
         printManager.print(jobName, adapter, android.print.PrintAttributes.Builder().build())
     }
 
+    fun translateCurrentPage() {
+        val url = focusedTab?.url ?: return
+        if (!url.startsWith("http", true)) return
+        val encoded = URLEncoder.encode(url, "UTF-8")
+        val target = settings.translateTargetLang.ifBlank { "it" }
+        navigate("https://translate.google.com/translate?sl=auto&tl=$target&u=$encoded")
+    }
+
     fun togglePin(tabId: String) {
         val idx = tabs.indexOfFirst { it.id == tabId }
         if (idx >= 0) {
