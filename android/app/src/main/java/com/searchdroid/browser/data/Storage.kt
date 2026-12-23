@@ -94,6 +94,7 @@ class SearchStorage(private val context: Context) {
                 addressBarAtTop = j.optBoolean("addressBarAtTop", false),
                 showOnlySiteInOmnibox = j.optBoolean("showOnlySiteInOmnibox", true),
                 showQuickTilesOnBlankTab = j.optBoolean("showQuickTilesOnBlankTab", false),
+                hasSeenWelcome = j.optBoolean("hasSeenWelcome", false),
                 activeProfileId = j.optString("activeProfileId", "default"),
                 activeSpaceId = j.optString("activeSpaceId", "default-space")
             )
@@ -142,6 +143,7 @@ class SearchStorage(private val context: Context) {
             put("addressBarAtTop", s.addressBarAtTop)
             put("showOnlySiteInOmnibox", s.showOnlySiteInOmnibox)
             put("showQuickTilesOnBlankTab", s.showQuickTilesOnBlankTab)
+            put("hasSeenWelcome", s.hasSeenWelcome)
             put("activeProfileId", s.activeProfileId)
             put("activeSpaceId", s.activeSpaceId)
         }

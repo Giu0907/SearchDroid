@@ -1,11 +1,14 @@
 package com.searchdroid.browser
 
 import android.app.PictureInPictureParams
+import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -14,6 +17,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.searchdroid.browser.model.LookMode
 import com.searchdroid.browser.ui.BrowserScreen
 import com.searchdroid.browser.ui.BrowserState
@@ -22,6 +28,46 @@ import com.searchdroid.browser.ui.SearchTheme
 class MainActivity : ComponentActivity() {
 
     private lateinit var browserState: BrowserState
+
+    private var isDefaultBrowserState by mutableStateOf(false)
+
+    private val defaultBrowserRoleLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val nowDefault = checkIsDefaultBrowser()
+        isDefaultBrowserState = nowDefault
+        if (::browserState.isInitialized && nowDefault) {
+            browserState.statusBanner = "Search is now your default browser"
+        }
+    }
+
+    private fun checkIsDefaultBrowser(): Boolean {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(RoleManager::class.java)
+                roleManager?.isRoleHeld(RoleManager.ROLE_BROWSER) == true
+            } else {
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com"))
+                val res = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                res?.activityInfo?.packageName == packageName
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun requestDefaultBrowser() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val roleManager = getSystemService(RoleManager::class.java)
+                if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_BROWSER) && !roleManager.isRoleHeld(RoleManager.ROLE_BROWSER)) {
+                    defaultBrowserRoleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_BROWSER))
+                    return
+                }
+            }
+            defaultBrowserRoleLauncher.launch(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        } catch (_: Exception) {
+            runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }
+        }
+    }
 
     private var fileUploadCallback: android.webkit.ValueCallback<Array<Uri>>? = null
 
@@ -129,6 +175,7 @@ class MainActivity : ComponentActivity() {
         }
         val initialStyle = if (initialDark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = initialStyle, navigationBarStyle = initialStyle)
+        isDefaultBrowserState = checkIsDefaultBrowser()
         handleIntentUrl(intent)
 
         setContent {
@@ -155,10 +202,17 @@ class MainActivity : ComponentActivity() {
                     onExportBookmarks = { exportBookmarksLauncher.launch("Search Bookmarks.html") },
                     onExportHistory = { exportHistoryLauncher.launch("History.json") },
                     onExportSpaces = { exportSpacesLauncher.launch("Search Spaces.json") },
-                    onExportPasswords = { exportPasswordsLauncher.launch("Search Passwords.csv") }
+                    onExportPasswords = { exportPasswordsLauncher.launch("Search Passwords.csv") },
+                    isDefaultBrowser = isDefaultBrowserState,
+                    onRequestDefaultBrowser = { requestDefaultBrowser() }
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isDefaultBrowserState = checkIsDefaultBrowser()
     }
 
     override fun onNewIntent(intent: Intent) {

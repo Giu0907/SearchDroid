@@ -42,6 +42,8 @@ fun SearchPanelHost(
     onExportHistory: () -> Unit,
     onExportSpaces: () -> Unit,
     onExportPasswords: () -> Unit,
+    isDefaultBrowser: Boolean,
+    onRequestDefaultBrowser: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = LocalSearchPalette.current
@@ -62,7 +64,7 @@ fun SearchPanelHost(
             ActivePanel.EXTENSIONS -> ExtensionsPanel(state)
             ActivePanel.DEVTOOLS -> DevToolsPanel(state)
             ActivePanel.READER -> ReaderPanel(state)
-            ActivePanel.SETTINGS -> SettingsPanel(state, onPickImportFile, onExportBackup)
+            ActivePanel.SETTINGS -> SettingsPanel(state, onPickImportFile, onExportBackup, isDefaultBrowser, onRequestDefaultBrowser)
             ActivePanel.NONE -> Unit
         }
     }
@@ -981,7 +983,9 @@ private fun DevToolsPanel(state: BrowserState) {
 private fun SettingsPanel(
     state: BrowserState,
     onPickImportFile: () -> Unit,
-    onExportBackup: () -> Unit
+    onExportBackup: () -> Unit,
+    isDefaultBrowser: Boolean,
+    onRequestDefaultBrowser: () -> Unit
 ) {
     val p = LocalSearchPalette.current
     val s = state.settings
@@ -1011,6 +1015,22 @@ private fun SettingsPanel(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (matches("default", "browser", "system")) {
+                Text("Default Browser", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                OutlinedButton(
+                    onClick = onRequestDefaultBrowser,
+                    enabled = !isDefaultBrowser,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (isDefaultBrowser) "Search is your default browser" else "Make Search Default Browser",
+                        color = if (isDefaultBrowser) p.safe else p.ink
+                    )
+                }
+                HorizontalDivider(color = p.hairline)
+            }
+
             if (matches("mac", "import", "export", "backup", "transfer", "bring")) {
                 Text("Bring Things Over (Mac → Android)", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 Text(
@@ -1361,6 +1381,15 @@ private fun SettingsPanel(
                     OutlinedButton(onClick = { state.activePanel = ActivePanel.DEVTOOLS }, shape = RoundedCornerShape(10.dp)) {
                         Text("DevTools Console", color = p.ink)
                     }
+                }
+                OutlinedButton(
+                    onClick = {
+                        state.activePanel = ActivePanel.NONE
+                        state.updateSettings { it.copy(hasSeenWelcome = false) }
+                    },
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Show Welcome Overview", color = p.ink)
                 }
                 Text("SearchDroid v1.1.0 · Android WebView", color = p.muted, fontSize = 12.sp)
             }

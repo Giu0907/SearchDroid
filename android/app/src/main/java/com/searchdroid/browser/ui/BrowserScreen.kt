@@ -55,13 +55,27 @@ fun BrowserScreen(
     onExportBookmarks: () -> Unit,
     onExportHistory: () -> Unit,
     onExportSpaces: () -> Unit,
-    onExportPasswords: () -> Unit
+    onExportPasswords: () -> Unit,
+    isDefaultBrowser: Boolean,
+    onRequestDefaultBrowser: () -> Unit
 ) {
     val p = LocalSearchPalette.current
     val focusManager = LocalFocusManager.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var menuExpanded by remember { mutableStateOf(false) }
+
+    // First-open Welcome Overview screen
+    if (!state.settings.hasSeenWelcome) {
+        WelcomeOverlay(
+            state = state,
+            isDefaultBrowser = isDefaultBrowser,
+            onRequestDefaultBrowser = onRequestDefaultBrowser,
+            onPickImportFile = onPickImportFile,
+            onFinish = { state.updateSettings { it.copy(hasSeenWelcome = true) } }
+        )
+        return
+    }
 
     // Fullscreen HTML5 video container
     state.fullscreenVideoView?.let { videoView ->
@@ -645,7 +659,9 @@ fun BrowserScreen(
                 onExportBookmarks = onExportBookmarks,
                 onExportHistory = onExportHistory,
                 onExportSpaces = onExportSpaces,
-                onExportPasswords = onExportPasswords
+                onExportPasswords = onExportPasswords,
+                isDefaultBrowser = isDefaultBrowser,
+                onRequestDefaultBrowser = onRequestDefaultBrowser
             )
 
             // Status toast banner (rendered above panels so feedback is always visible)

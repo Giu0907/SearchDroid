@@ -84,6 +84,7 @@ data class BrowserSettings(
     val addressBarAtTop: Boolean = false,
     val showOnlySiteInOmnibox: Boolean = true,
     val showQuickTilesOnBlankTab: Boolean = false,
+    val hasSeenWelcome: Boolean = false,
     val activeProfileId: String = "default",
     val activeSpaceId: String = "default-space"
 )
