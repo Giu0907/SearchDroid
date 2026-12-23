@@ -1,6 +1,8 @@
 package com.searchdroid.browser.ui
 
 import android.net.Uri
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -721,8 +724,35 @@ private fun HiddenElementsPanel(state: BrowserState) {
 @Composable
 private fun ReaderPanel(state: BrowserState) {
     val p = LocalSearchPalette.current
+    val context = LocalContext.current
     val article = state.readerArticle
     val s = state.settings
+    var ttsReady by remember { mutableStateOf(false) }
+    var isSpeaking by remember { mutableStateOf(false) }
+    val tts = remember(context) {
+        var engine: TextToSpeech? = null
+        engine = TextToSpeech(context.applicationContext) { status ->
+            ttsReady = (status == TextToSpeech.SUCCESS)
+        }
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {}
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId == "reader_end") isSpeaking = false
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                isSpeaking = false
+            }
+        })
+        engine
+    }
+    DisposableEffect(tts) {
+        onDispose {
+            tts.stop()
+            tts.shutdown()
+        }
+    }
+
     val bgColor = when (s.readerTheme) {
         "light" -> androidx.compose.ui.graphics.Color(0xFFFFFFFF)
         "sepia" -> androidx.compose.ui.graphics.Color(0xFFF6F0E4)
@@ -737,7 +767,32 @@ private fun ReaderPanel(state: BrowserState) {
     val fontFamily = if (s.readerSerif) FontFamily.Serif else FontFamily.SansSerif
 
     Column(modifier = Modifier.fillMaxSize().background(bgColor)) {
-        PanelHeader("Reading Mode", onClose = { state.activePanel = ActivePanel.NONE }) {
+        PanelHeader("Reading Mode", onClose = {
+            tts.stop()
+            isSpeaking = false
+            state.activePanel = ActivePanel.NONE
+        }) {
+            TextButton(onClick = {
+                if (isSpeaking) {
+                    tts.stop()
+                    isSpeaking = false
+                } else if (ttsReady && article != null) {
+                    val fullText = buildString {
+                        append(article.title).append(". ")
+                        article.blocks.forEach { append(it.second).append(". ") }
+                    }.trim()
+                    val maxLen = TextToSpeech.getMaxSpeechInputLength().coerceAtLeast(1000)
+                    val chunks = fullText.chunked(maxLen)
+                    chunks.forEachIndexed { idx, chunk ->
+                        val mode = if (idx == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+                        val uttId = if (idx == chunks.lastIndex) "reader_end" else "reader_$idx"
+                        tts.speak(chunk, mode, null, uttId)
+                    }
+                    isSpeaking = chunks.isNotEmpty()
+                }
+            }) {
+                Text(if (isSpeaking) "Stop" else "Listen", color = fgColor, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
             TextButton(onClick = { state.updateSettings { it.copy(readerSerif = !it.readerSerif) } }) {
                 Text(if (s.readerSerif) "Serif" else "Sans", color = fgColor, fontSize = 12.sp)
             }
@@ -1263,7 +1318,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.32 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.33 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
