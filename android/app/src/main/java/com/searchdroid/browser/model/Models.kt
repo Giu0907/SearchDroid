@@ -82,6 +82,7 @@ data class BrowserSettings(
     val translateTargetLang: String = "it",
     val addressBarAtTop: Boolean = false,
     val showOnlySiteInOmnibox: Boolean = true,
+    val showQuickTilesOnBlankTab: Boolean = false,
     val activeProfileId: String = "default",
     val activeSpaceId: String = "default-space"
 )

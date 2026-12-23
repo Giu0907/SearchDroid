@@ -92,6 +92,7 @@ class SearchStorage(private val context: Context) {
                 translateTargetLang = j.optString("translateTargetLang", "it"),
                 addressBarAtTop = j.optBoolean("addressBarAtTop", false),
                 showOnlySiteInOmnibox = j.optBoolean("showOnlySiteInOmnibox", true),
+                showQuickTilesOnBlankTab = j.optBoolean("showQuickTilesOnBlankTab", false),
                 activeProfileId = j.optString("activeProfileId", "default"),
                 activeSpaceId = j.optString("activeSpaceId", "default-space")
             )
@@ -138,6 +139,7 @@ class SearchStorage(private val context: Context) {
             put("translateTargetLang", s.translateTargetLang)
             put("addressBarAtTop", s.addressBarAtTop)
             put("showOnlySiteInOmnibox", s.showOnlySiteInOmnibox)
+            put("showQuickTilesOnBlankTab", s.showQuickTilesOnBlankTab)
             put("activeProfileId", s.activeProfileId)
             put("activeSpaceId", s.activeSpaceId)
         }

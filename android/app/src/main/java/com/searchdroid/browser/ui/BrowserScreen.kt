@@ -751,19 +751,45 @@ private fun TabContentArea(tab: com.searchdroid.browser.model.TabItem, state: Br
                 )
             } else {
                 // Ultra-minimal quiet Search pill mark, matching Mac Search's blank tab
-                Box(
-                    modifier = Modifier
-                        .size(width = 56.dp, height = 26.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(p.wash),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "S",
-                        color = p.muted,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 56.dp, height = 26.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(p.wash),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "S",
+                            color = p.muted,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (state.settings.showQuickTilesOnBlankTab) {
+                        val tiles = remember(state.bookmarks.size, state.history.size) {
+                            (state.bookmarks.map { it.title to it.url } + state.history.sortedByDescending { it.visitsCount }.map { it.title to it.url })
+                                .distinctBy { it.second }
+                                .take(5)
+                        }
+                        if (tiles.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                tiles.forEach { (title, url) ->
+                                    val letter = (title.firstOrNull() ?: 'S').uppercaseChar().toString()
+                                    Box(
+                                        modifier = Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(p.wash)
+                                            .clickable { state.navigate(url) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(letter, color = p.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

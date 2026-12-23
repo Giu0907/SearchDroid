@@ -1011,6 +1011,9 @@ private fun SettingsPanel(
                 SettingSwitch("Show bookmarks bar", s.showsBookmarksBar) { v ->
                     state.updateSettings { it.copy(showsBookmarksBar = v) }
                 }
+                SettingSwitch("Show quick tiles on blank tab", s.showQuickTilesOnBlankTab) { v ->
+                    state.updateSettings { it.copy(showQuickTilesOnBlankTab = v) }
+                }
                 SettingSwitch("Show only site in address bar", s.showOnlySiteInOmnibox) { v ->
                     state.updateSettings { it.copy(showOnlySiteInOmnibox = v) }
                 }
@@ -1209,7 +1212,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.28 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.29 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }
