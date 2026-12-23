@@ -188,55 +188,75 @@ private fun TabsPanel(state: BrowserState, onExportSpaces: () -> Unit) {
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(regular, key = { it.id }) { tab ->
-                val isSelected = tab.id == state.activeTabId
-                val isSplit = tab.id == state.splitTabId
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isSelected) p.wash else p.ground)
-                        .clickable { state.selectTab(tab.id) }
-                        .padding(horizontal = 12.dp, vertical = if (state.settings.roomyTabs) 14.dp else 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (tab.isPrivate) {
-                        Icon(Icons.Default.Lock, contentDescription = "Private", tint = p.privateAccent, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
+            val grouped = regular.groupBy { it.groupName.orEmpty() }
+            val orderedKeys = listOf("") + grouped.keys.filter { it.isNotEmpty() }.sorted()
+            orderedKeys.forEach { groupKey ->
+                val groupTabs = grouped[groupKey].orEmpty()
+                if (groupKey.isNotEmpty() && groupTabs.isNotEmpty()) {
+                    item(key = "grp-$groupKey") {
                         Text(
-                            tab.title.ifBlank { "New Tab" },
-                            color = p.ink,
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            groupKey,
+                            color = p.muted,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 2.dp)
                         )
-                        if (tab.url.isNotBlank()) {
+                    }
+                }
+                items(groupTabs, key = { it.id }) { tab ->
+                    val isSelected = tab.id == state.activeTabId
+                    val isSplit = tab.id == state.splitTabId
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSelected) p.wash else p.ground)
+                            .clickable { state.selectTab(tab.id) }
+                            .padding(horizontal = 12.dp, vertical = if (state.settings.roomyTabs) 14.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (tab.isPrivate) {
+                            Icon(Icons.Default.Lock, contentDescription = "Private", tint = p.privateAccent, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                tab.url,
-                                color = p.muted,
-                                fontSize = 11.sp,
+                                (if (tab.isSleeping) "◦ " else "") + tab.title.ifBlank { "New Tab" },
+                                color = if (tab.isSleeping) p.muted else p.ink,
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (tab.url.isNotBlank()) {
+                                Text(
+                                    tab.url,
+                                    color = p.muted,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                        tab.groupName?.let { g ->
-                            Text("[$g]", color = p.faint, fontSize = 10.5.sp)
+                        TextButton(onClick = { groupingTab = tab }) {
+                            Text("Group", color = p.muted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { state.toggleSplitWith(tab.id); state.activePanel = ActivePanel.NONE }) {
+                            Text(if (isSplit) "Unsplit" else "Split", color = p.muted, fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { state.togglePin(tab.id) }) {
+                            Text("Pin", color = p.muted, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { state.closeTab(tab.id) }, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Close tab", tint = p.muted, modifier = Modifier.size(16.dp))
                         }
                     }
-                    TextButton(onClick = { groupingTab = tab }) {
-                        Text("Group", color = p.muted, fontSize = 11.sp)
-                    }
-                    TextButton(onClick = { state.toggleSplitWith(tab.id); state.activePanel = ActivePanel.NONE }) {
-                        Text(if (isSplit) "Unsplit" else "Split", color = p.muted, fontSize = 11.sp)
-                    }
-                    TextButton(onClick = { state.togglePin(tab.id) }) {
-                        Text("Pin", color = p.muted, fontSize = 11.sp)
-                    }
-                    IconButton(onClick = { state.closeTab(tab.id) }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close tab", tint = p.muted, modifier = Modifier.size(16.dp))
+                }
+            }
+            if (regular.size > 1) {
+                item(key = "close-others") {
+                    TextButton(onClick = { state.closeOtherTabsInSpace() }) {
+                        Text("Close other tabs in ${state.activeSpace.name}", color = p.muted, fontSize = 12.sp)
                     }
                 }
             }
@@ -1143,7 +1163,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.18 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.19 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

@@ -214,6 +214,18 @@ class BrowserState(private val context: Context) {
         storage.saveTabs(tabs)
     }
 
+    fun closeOtherTabsInSpace() {
+        val spaceId = activeSpace.id
+        val toClose = tabs.filter { it.spaceId == spaceId && !it.isPinned && it.id != activeTabId && it.id != splitTabId }
+        toClose.forEach { t ->
+            if (!t.isPrivate && t.url.isNotBlank()) closedTabs.add(0, t)
+            webViews.remove(t.id)?.destroy()
+            tabs.remove(t)
+        }
+        storage.saveTabs(tabs)
+        statusBanner = "Closed ${toClose.size} tabs"
+    }
+
     fun reopenClosedTab() {
         val last = closedTabs.removeFirstOrNull() ?: return
         newTab(url = last.url, isPrivate = false, select = true)
