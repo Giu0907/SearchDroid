@@ -351,10 +351,22 @@ object MacTransfer {
         sb.appendLine("<TITLE>Search Bookmarks</TITLE>")
         sb.appendLine("<H1>Bookmarks</H1>")
         sb.appendLine("<DL><p>")
-        bookmarks.forEach { b ->
+        val grouped = bookmarks.groupBy { it.folder.trim() }
+        grouped[""].orEmpty().forEach { b ->
             val safeUrl = b.url.replace("\"", "&quot;")
             val safeTitle = b.title.replace("<", "&lt;").replace(">", "&gt;")
             sb.appendLine("    <DT><A HREF=\"$safeUrl\">$safeTitle</A>")
+        }
+        grouped.filterKeys { it.isNotEmpty() }.forEach { (folder, list) ->
+            val safeFolder = folder.replace("<", "&lt;").replace(">", "&gt;")
+            sb.appendLine("    <DT><H3>$safeFolder</H3>")
+            sb.appendLine("    <DL><p>")
+            list.forEach { b ->
+                val safeUrl = b.url.replace("\"", "&quot;")
+                val safeTitle = b.title.replace("<", "&lt;").replace(">", "&gt;")
+                sb.appendLine("        <DT><A HREF=\"$safeUrl\">$safeTitle</A>")
+            }
+            sb.appendLine("    </DL><p>")
         }
         sb.appendLine("</DL><p>")
         return sb.toString()

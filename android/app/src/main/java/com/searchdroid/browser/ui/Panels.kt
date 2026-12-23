@@ -368,8 +368,15 @@ private fun TabsPanel(state: BrowserState) {
 private fun BookmarksPanel(state: BrowserState, onExportBookmarks: () -> Unit) {
     val p = LocalSearchPalette.current
     var query by remember { mutableStateOf("") }
+    var selectedFolder by remember { mutableStateOf("") }
+    var editingBookmark by remember { mutableStateOf<BookmarkItem?>(null) }
+
+    val folders = remember(state.bookmarks.size, state.bookmarks.map { it.folder }) {
+        state.bookmarks.map { it.folder.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+    }
     val filtered = state.bookmarks.filter {
-        query.isBlank() || it.title.contains(query, true) || it.url.contains(query, true)
+        (selectedFolder.isEmpty() || it.folder.equals(selectedFolder, true)) &&
+            (query.isBlank() || it.title.contains(query, true) || it.url.contains(query, true))
     }
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("Bookmarks", onClose = { state.activePanel = ActivePanel.NONE }) {
@@ -382,6 +389,17 @@ private fun BookmarksPanel(state: BrowserState, onExportBookmarks: () -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
         )
+        if (folders.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SearchChoicePill("All", selectedFolder.isEmpty()) { selectedFolder = "" }
+                folders.forEach { f ->
+                    SearchChoicePill(f, selectedFolder == f) { selectedFolder = f }
+                }
+            }
+        }
         LazyColumn(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             items(filtered, key = { it.id }) { bm ->
                 Row(
@@ -399,14 +417,45 @@ private fun BookmarksPanel(state: BrowserState, onExportBookmarks: () -> Unit) {
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(bm.title.ifBlank { bm.url }, color = p.ink, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(bm.url, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            if (bm.folder.isNotBlank()) "${bm.folder} · ${bm.url}" else bm.url,
+                            color = p.muted,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    IconButton(onClick = { state.bookmarks.remove(bm) }) {
+                    TextButton(onClick = { editingBookmark = bm }) { Text("Edit", color = p.muted, fontSize = 11.5.sp) }
+                    IconButton(onClick = { state.deleteBookmark(bm.id) }, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Delete, contentDescription = "Remove", tint = p.muted, modifier = Modifier.size(16.dp))
                     }
                 }
             }
         }
+    }
+
+    editingBookmark?.let { bm ->
+        var title by remember(bm.id) { mutableStateOf(bm.title) }
+        var url by remember(bm.id) { mutableStateOf(bm.url) }
+        var folder by remember(bm.id) { mutableStateOf(bm.folder) }
+        AlertDialog(
+            onDismissRequest = { editingBookmark = null },
+            title = { Text("Edit Bookmark") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Title") }, singleLine = true)
+                    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("URL") }, singleLine = true)
+                    OutlinedTextField(value = folder, onValueChange = { folder = it }, label = { Text("Folder (optional)") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.updateBookmark(bm.id, title, url, folder)
+                    editingBookmark = null
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editingBookmark = null }) { Text("Cancel") } }
+        )
     }
 }
 
@@ -1034,7 +1083,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.13 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.14 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

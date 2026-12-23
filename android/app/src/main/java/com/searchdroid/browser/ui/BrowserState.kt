@@ -378,6 +378,20 @@ class BrowserState(private val context: Context) {
 
     fun isBookmarked(url: String): Boolean = bookmarks.any { it.url == url }
 
+    fun updateBookmark(id: String, title: String, url: String, folder: String) {
+        val idx = bookmarks.indexOfFirst { it.id == id }
+        if (idx >= 0) {
+            bookmarks[idx] = bookmarks[idx].copy(title = title.trim().ifBlank { url }, url = url.trim(), folder = folder.trim())
+            storage.saveBookmarks(bookmarks)
+            statusBanner = "Bookmark updated"
+        }
+    }
+
+    fun deleteBookmark(id: String) {
+        bookmarks.removeAll { it.id == id }
+        storage.saveBookmarks(bookmarks)
+    }
+
     fun toggleShieldForCurrentSite() {
         val host = focusedTab?.url?.let { Uri.parse(it).host?.lowercase() } ?: return
         if (shieldAllowlist.contains(host)) {
