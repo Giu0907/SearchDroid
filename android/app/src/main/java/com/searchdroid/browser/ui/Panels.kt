@@ -35,6 +35,8 @@ fun SearchPanelHost(
     state: BrowserState,
     onPickImportFile: () -> Unit,
     onExportBackup: () -> Unit,
+    onExportBookmarks: () -> Unit,
+    onExportHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val p = LocalSearchPalette.current
@@ -47,8 +49,8 @@ fun SearchPanelHost(
     ) {
         when (state.activePanel) {
             ActivePanel.TABS -> TabsPanel(state)
-            ActivePanel.BOOKMARKS -> BookmarksPanel(state)
-            ActivePanel.HISTORY -> HistoryPanel(state)
+            ActivePanel.BOOKMARKS -> BookmarksPanel(state, onExportBookmarks)
+            ActivePanel.HISTORY -> HistoryPanel(state, onExportHistory)
             ActivePanel.DOWNLOADS -> DownloadsPanel(state)
             ActivePanel.PASSWORDS -> PasswordsPanel(state, onPickImportFile)
             ActivePanel.HIDDEN_ELEMENTS -> HiddenElementsPanel(state)
@@ -346,14 +348,16 @@ private fun TabsPanel(state: BrowserState) {
 }
 
 @Composable
-private fun BookmarksPanel(state: BrowserState) {
+private fun BookmarksPanel(state: BrowserState, onExportBookmarks: () -> Unit) {
     val p = LocalSearchPalette.current
     var query by remember { mutableStateOf("") }
     val filtered = state.bookmarks.filter {
         query.isBlank() || it.title.contains(query, true) || it.url.contains(query, true)
     }
     Column(modifier = Modifier.fillMaxSize()) {
-        PanelHeader("Bookmarks", onClose = { state.activePanel = ActivePanel.NONE })
+        PanelHeader("Bookmarks", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = onExportBookmarks) { Text("Export HTML", color = p.ink, fontSize = 12.5.sp) }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -390,7 +394,7 @@ private fun BookmarksPanel(state: BrowserState) {
 }
 
 @Composable
-private fun HistoryPanel(state: BrowserState) {
+private fun HistoryPanel(state: BrowserState, onExportHistory: () -> Unit) {
     val p = LocalSearchPalette.current
     var query by remember { mutableStateOf("") }
     val filtered = state.history.filter {
@@ -398,6 +402,7 @@ private fun HistoryPanel(state: BrowserState) {
     }
     Column(modifier = Modifier.fillMaxSize()) {
         PanelHeader("History", onClose = { state.activePanel = ActivePanel.NONE }) {
+            TextButton(onClick = onExportHistory) { Text("Export", color = p.ink, fontSize = 12.5.sp) }
             TextButton(onClick = { state.clearHistory() }) { Text("Clear", color = p.unsafe) }
         }
         OutlinedTextField(
@@ -949,7 +954,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.5 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.6 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

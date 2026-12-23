@@ -120,6 +120,17 @@ fun WebViewPane(
                             request: WebResourceRequest?
                         ): Boolean {
                             val reqUrl = request?.url?.toString() ?: return false
+                            if (!reqUrl.startsWith("http://", true) &&
+                                !reqUrl.startsWith("https://", true) &&
+                                !reqUrl.startsWith("about:", true)
+                            ) {
+                                runCatching {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(reqUrl))
+                                    intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    view?.context?.startActivity(intent)
+                                }
+                                return true
+                            }
                             currentPageHost = runCatching { Uri.parse(reqUrl).host }.getOrNull() ?: currentPageHost
                             if (state.settings.removesClickIDs) {
                                 val stripped = Shield.stripClickIds(reqUrl)

@@ -17,9 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,10 +49,14 @@ fun BrowserScreen(
     state: BrowserState,
     onEnterPiP: () -> Unit,
     onPickImportFile: () -> Unit,
-    onExportBackup: () -> Unit
+    onExportBackup: () -> Unit,
+    onExportBookmarks: () -> Unit,
+    onExportHistory: () -> Unit
 ) {
     val p = LocalSearchPalette.current
     val focusManager = LocalFocusManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var menuExpanded by remember { mutableStateOf(false) }
 
     BackHandler(enabled = state.activePanel != ActivePanel.NONE || state.findInPageVisible || state.elementPickerActive || state.siteCardVisible || state.peekUrl != null) {
@@ -127,7 +133,10 @@ fun BrowserScreen(
                         .padding(horizontal = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (isHttps || isHttp) {
+                    if (state.focusedTab?.isPrivate == true) {
+                        Icon(Icons.Default.Lock, contentDescription = "Private", tint = p.privateAccent, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(6.dp))
+                    } else if (isHttps || isHttp) {
                         Box(
                             modifier = Modifier
                                 .size(16.dp)
@@ -163,6 +172,8 @@ fun BrowserScreen(
                                 .onFocusChanged { f ->
                                     state.omniboxFocused = f.isFocused
                                     if (f.isFocused && state.omniboxText.isBlank() && currentUrl.isNotBlank()) {
+                                        state.omniboxText = currentUrl
+                                    } else if (!f.isFocused) {
                                         state.omniboxText = currentUrl
                                     }
                                 }
@@ -209,6 +220,21 @@ fun BrowserScreen(
                         DropdownMenuItem(text = { Text("Duplicate Tab") }, onClick = { menuExpanded = false; state.duplicateCurrentTab() })
                         if (state.closedTabs.isNotEmpty()) {
                             DropdownMenuItem(text = { Text("Reopen Closed Tab") }, onClick = { menuExpanded = false; state.reopenClosedTab() })
+                        }
+                        if (currentUrl.isNotBlank()) {
+                            DropdownMenuItem(text = { Text("Copy Address") }, onClick = {
+                                menuExpanded = false
+                                clipboard.setText(androidx.compose.ui.text.AnnotatedString(currentUrl))
+                                state.statusBanner = "Address copied"
+                            })
+                            DropdownMenuItem(text = { Text("Share Page") }, leadingIcon = { Icon(Icons.Default.Share, null) }, onClick = {
+                                menuExpanded = false
+                                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(android.content.Intent.EXTRA_TEXT, currentUrl)
+                                }
+                                context.startActivity(android.content.Intent.createChooser(share, "Share"))
+                            })
                         }
                         DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
                         DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })
@@ -523,7 +549,9 @@ fun BrowserScreen(
             SearchPanelHost(
                 state = state,
                 onPickImportFile = onPickImportFile,
-                onExportBackup = onExportBackup
+                onExportBackup = onExportBackup,
+                onExportBookmarks = onExportBookmarks,
+                onExportHistory = onExportHistory
             )
 
             // Status toast banner (rendered above panels so feedback is always visible)

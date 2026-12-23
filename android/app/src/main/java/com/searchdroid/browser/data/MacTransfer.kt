@@ -360,6 +360,26 @@ object MacTransfer {
         return sb.toString()
     }
 
+    fun exportHistoryJson(history: List<HistoryEntry>): String {
+        val root = JSONObject().apply {
+            put("metadata", JSONObject().apply {
+                put("data_type", "history")
+                put("version", 1)
+            })
+            put("history", JSONArray().apply {
+                history.forEach { h ->
+                    put(JSONObject().apply {
+                        put("url", h.url)
+                        put("title", h.title)
+                        put("visits_count", h.visitsCount)
+                        put("time_usec", h.lastVisitedMs * 1000L)
+                    })
+                }
+            })
+        }
+        return root.toString(2)
+    }
+
     private fun importFullBackup(
         root: JSONObject,
         onApply: (

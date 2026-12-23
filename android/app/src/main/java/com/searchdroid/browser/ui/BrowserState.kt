@@ -80,12 +80,25 @@ class BrowserState(private val context: Context) {
 
     init {
         Shield.updateCustomFilters(settings.customFilters, settings.usesCustomFilters)
-        if (tabs.isEmpty()) {
-            tabs.add(TabItem(spaceId = settings.activeSpaceId))
-            activeTabId = tabs.first().id
-        } else {
-            // Wake only the active tab
-            wakeTab(activeTabId)
+        when (settings.startupMode) {
+            StartupMode.NEW_TAB -> {
+                val t = TabItem(spaceId = settings.activeSpaceId)
+                tabs.add(t)
+                activeTabId = t.id
+            }
+            StartupMode.HOME -> {
+                val t = TabItem(url = settings.homePageUrl, spaceId = settings.activeSpaceId)
+                tabs.add(t)
+                activeTabId = t.id
+            }
+            StartupMode.RESTORE_SESSION -> {
+                if (tabs.isEmpty()) {
+                    tabs.add(TabItem(spaceId = settings.activeSpaceId))
+                    activeTabId = tabs.first().id
+                } else {
+                    wakeTab(activeTabId)
+                }
+            }
         }
         omniboxText = activeTab?.url.orEmpty()
     }
@@ -257,6 +270,19 @@ class BrowserState(private val context: Context) {
     fun resolveUrlOrSearch(input: String): String {
         if (input.startsWith("http://", true) || input.startsWith("https://", true) || input.startsWith("about:", true)) {
             return input
+        }
+        // Quick search bangs (!yt, !w, !gh, !ddg, !g, !b)
+        val bangParts = input.trim().split(Regex("\\s+"), limit = 2)
+        if (bangParts.size == 2 && bangParts[0].startsWith("!")) {
+            val q = URLEncoder.encode(bangParts[1], "UTF-8")
+            when (bangParts[0].lowercase()) {
+                "!g" -> return "https://www.google.com/search?q=$q"
+                "!ddg" -> return "https://duckduckgo.com/?q=$q"
+                "!yt" -> return "https://m.youtube.com/results?search_query=$q"
+                "!w" -> return "https://en.wikipedia.org/wiki/Special:Search?search=$q"
+                "!gh" -> return "https://github.com/search?q=$q"
+                "!b" -> return "https://search.brave.com/search?q=$q"
+            }
         }
         if (!input.contains(" ") && input.contains(".") && !input.endsWith(".")) {
             return "https://$input"
@@ -636,6 +662,8 @@ class BrowserState(private val context: Context) {
     )
 
     fun exportBookmarksHtml(): String = MacTransfer.exportBookmarksHtml(bookmarks)
+
+    fun exportHistoryJson(): String = MacTransfer.exportHistoryJson(history)
 
     fun goBack() = webViews[focusedTab?.id]?.takeIf { it.canGoBack() }?.goBack()
     fun goForward() = webViews[focusedTab?.id]?.takeIf { it.canGoForward() }?.goForward()

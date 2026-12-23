@@ -58,6 +58,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val exportBookmarksLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val html = browserState.exportBookmarksHtml()
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(html) }
+                browserState.statusBanner = "Bookmarks exported"
+            } catch (e: Exception) {
+                browserState.statusBanner = "Export failed: ${e.message}"
+            }
+        }
+    }
+
+    private val exportHistoryLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = browserState.exportHistoryJson()
+                contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                browserState.statusBanner = "History exported"
+            } catch (e: Exception) {
+                browserState.statusBanner = "Export failed: ${e.message}"
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         browserState = BrowserState(applicationContext)
@@ -91,7 +115,9 @@ class MainActivity : ComponentActivity() {
                     state = browserState,
                     onEnterPiP = { triggerPiP() },
                     onPickImportFile = { importFileLauncher.launch(arrayOf("*/*")) },
-                    onExportBackup = { exportBackupLauncher.launch("SearchDroid-Backup.json") }
+                    onExportBackup = { exportBackupLauncher.launch("SearchDroid-Backup.json") },
+                    onExportBookmarks = { exportBookmarksLauncher.launch("Search Bookmarks.html") },
+                    onExportHistory = { exportHistoryLauncher.launch("History.json") }
                 )
             }
         }
