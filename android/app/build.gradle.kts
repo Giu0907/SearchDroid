@@ -11,8 +11,8 @@ android {
         applicationId = "com.searchdroid.browser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 37
-        versionName = "1.0.36"
+        versionCode = 38
+        versionName = "1.1.0"
     }
 
     buildTypes {
