@@ -1,8 +1,8 @@
 package com.searchdroid.browser.engine
 
-import android.net.Uri
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -74,8 +74,7 @@ object Shield {
         if (!shieldEnabled) return false
         if (pageHost != null && allowlistedHosts.contains(pageHost.lowercase())) return false
 
-        val uri = try { Uri.parse(requestUrl) } catch (_: Exception) { return false }
-        val reqHost = uri.host?.lowercase() ?: return false
+        val reqHost = try { URI(requestUrl).host?.lowercase() } catch (_: Exception) { null } ?: return false
 
         // Never block first-party host
         if (pageHost != null && (reqHost == pageHost.lowercase() || reqHost.endsWith(".${pageHost.lowercase()}"))) {
@@ -106,20 +105,15 @@ object Shield {
     }
 
     fun stripClickIds(rawUrl: String): String {
-        val uri = try { Uri.parse(rawUrl) } catch (_: Exception) { return rawUrl }
-        val names = uri.queryParameterNames
-        if (names.isEmpty()) return rawUrl
-        val hasTracker = names.any { it.startsWith("utm_", ignoreCase = true) || CLICK_ID_PARAMS.contains(it.lowercase()) }
-        if (!hasTracker) return rawUrl
-
-        val builder = uri.buildUpon().clearQuery()
-        for (name in names) {
-            if (!name.startsWith("utm_", ignoreCase = true) && !CLICK_ID_PARAMS.contains(name.lowercase())) {
-                uri.getQueryParameters(name).forEach { value ->
-                    builder.appendQueryParameter(name, value)
-                }
-            }
+        val uri = try { URI(rawUrl) } catch (_: Exception) { return rawUrl }
+        val rawQuery = uri.rawQuery ?: return rawUrl
+        val pairs = rawQuery.split("&")
+        val kept = pairs.filter { pair ->
+            val key = pair.substringBefore("=").lowercase()
+            !key.startsWith("utm_") && !CLICK_ID_PARAMS.contains(key)
         }
-        return builder.build().toString()
+        if (kept.size == pairs.size) return rawUrl
+        val newQuery = if (kept.isEmpty()) null else kept.joinToString("&")
+        return URI(uri.scheme, uri.rawAuthority, uri.rawPath, newQuery, uri.rawFragment).toString()
     }
 }

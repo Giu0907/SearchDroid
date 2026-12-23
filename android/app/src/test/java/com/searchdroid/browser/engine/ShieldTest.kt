@@ -67,4 +67,10 @@ class ShieldTest {
         )
         Shield.updateCustomFilters("", enabled = false)
     }
+
+    @Test
+    fun stripsClickIdsAndPreservesOtherParams() {
+        val cleaned = Shield.stripClickIds("https://example.com/article?id=42&utm_source=x&fbclid=123#top")
+        org.junit.Assert.assertEquals("https://example.com/article?id=42#top", cleaned)
+    }
 }
