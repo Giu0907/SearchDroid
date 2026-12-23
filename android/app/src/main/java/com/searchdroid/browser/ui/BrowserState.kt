@@ -648,6 +648,31 @@ class BrowserState(private val context: Context) {
         }
     }
 
+    fun addFilterSubscription(url: String) {
+        val clean = url.trim()
+        if (!clean.startsWith("http://", true) && !clean.startsWith("https://", true)) return
+        if (settings.filterSubscriptions.contains(clean)) return
+        updateSettings { it.copy(filterSubscriptions = it.filterSubscriptions + clean) }
+        refreshFilterSubscriptions()
+    }
+
+    fun removeFilterSubscription(url: String) {
+        updateSettings { it.copy(filterSubscriptions = it.filterSubscriptions.filterNot { s -> s == url }) }
+        refreshFilterSubscriptions()
+    }
+
+    fun refreshFilterSubscriptions() {
+        val urls = settings.filterSubscriptions
+        if (urls.isEmpty()) {
+            Shield.loadSubscriptions(emptyList())
+            return
+        }
+        Thread {
+            val count = Shield.loadSubscriptions(urls)
+            statusBanner = "Loaded $count subscription rules"
+        }.start()
+    }
+
     fun clearBrowsingData(clearHist: Boolean, clearCookies: Boolean, clearCache: Boolean) {
         if (clearHist) clearHistory()
         if (clearCookies) android.webkit.CookieManager.getInstance().removeAllCookies(null)

@@ -46,6 +46,48 @@ object Shield {
 
     private val customBlockedDomains = ConcurrentHashMap.newKeySet<String>()
     private val customUrlSubstrings = ConcurrentHashMap.newKeySet<String>()
+    private val subscriptionDomains = ConcurrentHashMap.newKeySet<String>()
+
+    fun parseFilterListDomains(raw: String): Set<String> {
+        val out = HashSet<String>()
+        raw.lineSequence().forEach { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty() || trimmed.startsWith("!") || trimmed.startsWith("#") || trimmed.startsWith("[")) return@forEach
+            when {
+                trimmed.startsWith("||") -> {
+                    val d = trimmed.removePrefix("||").substringBefore("^").substringBefore("/").substringBefore("$").lowercase()
+                    if (d.contains(".") && !d.contains("*")) out.add(d)
+                }
+                trimmed.startsWith("0.0.0.0 ") || trimmed.startsWith("127.0.0.1 ") -> {
+                    val parts = trimmed.split(Regex("\\s+"))
+                    if (parts.size >= 2) {
+                        val d = parts[1].lowercase()
+                        if (d.contains(".") && d != "localhost") out.add(d)
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    fun loadSubscriptions(urls: List<String>): Int {
+        val loaded = HashSet<String>()
+        for (u in urls) {
+            runCatching {
+                val conn = (java.net.URL(u).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 8000
+                    setRequestProperty("User-Agent", "SearchDroid/1.0")
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                loaded.addAll(parseFilterListDomains(text))
+            }
+        }
+        subscriptionDomains.clear()
+        subscriptionDomains.addAll(loaded)
+        return loaded.size
+    }
 
     fun updateCustomFilters(rawFilters: String, enabled: Boolean) {
         customBlockedDomains.clear()
@@ -82,6 +124,7 @@ object Shield {
         }
 
         if (matchesDomainSet(reqHost, BUILT_IN_TRACKER_DOMAINS)) return true
+        if (subscriptionDomains.isNotEmpty() && matchesDomainSet(reqHost, subscriptionDomains)) return true
         if (customBlockedDomains.isNotEmpty() && matchesDomainSet(reqHost, customBlockedDomains)) return true
 
         if (customUrlSubstrings.isNotEmpty()) {

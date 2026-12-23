@@ -1067,6 +1067,30 @@ private fun SettingsPanel(
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    var subUrl by remember { mutableStateOf("") }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = subUrl,
+                            onValueChange = { subUrl = it },
+                            placeholder = { Text("Filter list URL (hosts / EasyList)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                state.addFilterSubscription(subUrl)
+                                subUrl = ""
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = p.ink, contentColor = p.ground),
+                            shape = RoundedCornerShape(8.dp)
+                        ) { Text("Add") }
+                    }
+                    s.filterSubscriptions.forEach { url ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(url, color = p.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { state.removeFilterSubscription(url) }) { Text("Remove", color = p.unsafe, fontSize = 11.sp) }
+                        }
+                    }
                 }
                 Text("Clear Browsing Data", color = p.muted, fontSize = 13.sp)
                 SettingSwitch("History", clearHist) { clearHist = it }
@@ -1089,7 +1113,7 @@ private fun SettingsPanel(
                         Text("DevTools Console", color = p.ink)
                     }
                 }
-                Text("SearchDroid v1.0.15 · Android WebView", color = p.muted, fontSize = 12.sp)
+                Text("SearchDroid v1.0.16 · Android WebView", color = p.muted, fontSize = 12.sp)
             }
         }
     }

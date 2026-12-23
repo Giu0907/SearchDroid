@@ -73,4 +73,19 @@ class ShieldTest {
         val cleaned = Shield.stripClickIds("https://example.com/article?id=42&utm_source=x&fbclid=123#top")
         org.junit.Assert.assertEquals("https://example.com/article?id=42#top", cleaned)
     }
+
+    @Test
+    fun parsesAdblockAndHostsFilterLists() {
+        val raw = """
+            ! Title: Sample List
+            ||track.sample.org^
+            0.0.0.0 ads.hosts.test
+            127.0.0.1 localhost
+            # comment
+        """.trimIndent()
+        val parsed = Shield.parseFilterListDomains(raw)
+        assertTrue(parsed.contains("track.sample.org"))
+        assertTrue(parsed.contains("ads.hosts.test"))
+        assertFalse(parsed.contains("localhost"))
+    }
 }
