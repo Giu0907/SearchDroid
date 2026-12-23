@@ -538,6 +538,23 @@ fun BrowserScreen(
                             Text("${sitePref.zoomPercent}%", color = p.muted, fontSize = 13.sp)
                             TextButton(onClick = { state.adjustSiteZoom(host, 10) }) { Text("+", color = p.ink) }
                         }
+                        val activeExts = state.extensions.count {
+                            it.enabled && com.searchdroid.browser.engine.ExtensionsEngine.matches(it.matchPattern, currentUrl)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Extensions on this site ($activeExts)", color = p.ink, fontSize = 13.5.sp, modifier = Modifier.weight(1f))
+                            TextButton(onClick = {
+                                state.siteCardVisible = false
+                                state.activePanel = ActivePanel.EXTENSIONS
+                            }) { Text("Manage", color = p.muted) }
+                        }
+                        HorizontalDivider(color = p.hairline, thickness = 0.5.dp)
+                        TextButton(onClick = {
+                            state.clearSiteDataForCurrent()
+                            state.siteCardVisible = false
+                        }) {
+                            Text("Clear Site Data & Storage", color = p.unsafe, fontSize = 13.sp)
+                        }
                     }
                 }
             }

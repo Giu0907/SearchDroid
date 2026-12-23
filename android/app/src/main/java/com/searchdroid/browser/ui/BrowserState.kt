@@ -680,6 +680,19 @@ class BrowserState(private val context: Context) {
         statusBanner = "Browsing data cleared"
     }
 
+    fun clearSiteDataForCurrent() {
+        val url = focusedTab?.url ?: return
+        val origin = runCatching {
+            val u = Uri.parse(url)
+            "${u.scheme}://${u.host}"
+        }.getOrNull() ?: return
+        android.webkit.WebStorage.getInstance().deleteOrigin(origin)
+        val wv = webViews[focusedTab?.id]
+        wv?.evaluateJavascript("try{localStorage.clear();sessionStorage.clear();}catch(e){}", null)
+        wv?.reload()
+        statusBanner = "Cleared site data for ${Uri.parse(url).host}"
+    }
+
     fun addManualAccount(site: String, url: String, user: String, pass: String) {
         if (url.isBlank() || pass.isBlank()) return
         accounts.add(0, SavedAccount(siteName = site.ifBlank { url }, url = url, username = user, password = pass))
