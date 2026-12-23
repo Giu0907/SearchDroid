@@ -15,6 +15,8 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.searchdroid.browser.engine.Curtain
 import com.searchdroid.browser.engine.Shield
 import com.searchdroid.browser.model.TabItem
@@ -26,6 +28,7 @@ fun WebViewPane(
     state: BrowserState,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalSearchPalette.current.isDark
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -147,6 +150,9 @@ fun WebViewPane(
             }
         },
         update = { wv ->
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(wv.settings, isDark)
+            }
             if (tab.url.isNotBlank() && wv.url == null) {
                 wv.loadUrl(tab.url)
             }

@@ -254,17 +254,17 @@ fun BrowserScreen(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(p.ground)
-                    .border(0.5.dp, p.hairline, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp),
+                    .border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (isHttps || isHttp) {
                     Box(
                         modifier = Modifier
-                            .size(7.dp)
+                            .size(6.dp)
                             .clip(CircleShape)
                             .background(if (isHttps) p.safe else p.unsafe)
                     )
@@ -272,13 +272,13 @@ fun BrowserScreen(
                 }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (state.omniboxText.isEmpty()) {
-                        Text("Search or enter address", color = p.muted, fontSize = 14.sp, maxLines = 1)
+                        Text("Search or enter address", color = p.muted, fontSize = 13.5.sp, maxLines = 1)
                     }
                     BasicTextField(
                         value = state.omniboxText,
                         onValueChange = { state.omniboxText = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = p.ink, fontSize = 14.sp),
+                        textStyle = TextStyle(color = p.ink, fontSize = 13.5.sp),
                         cursorBrush = SolidColor(p.ink),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = {
@@ -291,12 +291,12 @@ fun BrowserScreen(
                     )
                 }
                 if (state.omniboxFocused && state.omniboxText.isNotEmpty()) {
-                    IconButton(onClick = { state.omniboxText = "" }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear", tint = p.muted, modifier = Modifier.size(14.dp))
+                    IconButton(onClick = { state.omniboxText = "" }, modifier = Modifier.size(22.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear", tint = p.muted, modifier = Modifier.size(13.dp))
                     }
                 } else if (currentUrl.isNotBlank()) {
-                    IconButton(onClick = { state.reload() }, modifier = Modifier.size(24.dp)) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = p.muted, modifier = Modifier.size(15.dp))
+                    IconButton(onClick = { state.reload() }, modifier = Modifier.size(22.dp)) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Reload", tint = p.muted, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -304,24 +304,28 @@ fun BrowserScreen(
             // Tab count pill
             Box(
                 modifier = Modifier
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(p.wash)
                     .clickable {
                         state.activePanel = if (state.activePanel == ActivePanel.TABS) ActivePanel.NONE else ActivePanel.TABS
                     }
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 9.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text("${state.spaceTabs.size}", color = p.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("${state.spaceTabs.size}", color = p.ink, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
             }
 
-            // Overflow Menu (Reading Mode, Hide Element, PiP, Bookmarks, History, Downloads, Passwords, Settings)
+            // Overflow Menu (monochrome Search popover)
             Box {
-                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = p.ink, modifier = Modifier.size(19.dp))
+                IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Menu", tint = p.muted, modifier = Modifier.size(18.dp))
                 }
-                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    modifier = Modifier.background(p.ground).border(0.5.dp, p.hairline, RoundedCornerShape(10.dp))
+                ) {
                     DropdownMenuItem(text = { Text("Forward") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }, onClick = { menuExpanded = false; state.goForward() })
                     DropdownMenuItem(text = { Text(if (state.isBookmarked(currentUrl)) "Remove Bookmark" else "Bookmark Page") }, leadingIcon = { Icon(Icons.Default.Star, null) }, onClick = { menuExpanded = false; state.toggleBookmarkForCurrent() })
                     DropdownMenuItem(text = { Text("Reading Mode") }, onClick = { menuExpanded = false; state.openReaderMode() })
@@ -356,18 +360,29 @@ private fun TabContentArea(tab: com.searchdroid.browser.model.TabItem, state: Br
             modifier = Modifier.fillMaxSize().background(wallColor),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tab.isPrivate) {
                 Text(
-                    if (tab.isPrivate) "Private Tab" else "Search",
+                    "Private Tab",
                     color = p.muted,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Light
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Normal
                 )
-                Text(
-                    if (tab.isPrivate) "Leaves nothing behind when closed" else "Type an address or search below",
-                    color = p.faint,
-                    fontSize = 13.sp
-                )
+            } else {
+                // Ultra-minimal quiet Search pill mark, matching Mac Search's blank tab
+                Box(
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 26.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(p.wash),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        "S",
+                        color = p.muted,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
     } else {

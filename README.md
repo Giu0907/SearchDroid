@@ -4,9 +4,9 @@
 
 A lightweight, fast Android port of **Search** in Kotlin + Jetpack Compose + Android `WebView` (`android/`), preserving Search's exact minimalist palette, single omnibox, lazy tab sleeping, Spaces, Split View, Ad & Tracker Shield, Element Hider (Curtain), Reading Mode, Picture-in-Picture, Encrypted Passwords Vault, and **Mac → Android Transfer**.
 
-| Home | Page | Tabs & Spaces | Settings & Mac Import |
+| Home (Light) | Page | Tabs & Spaces (Dark) | Settings & Mac Import (Dark) |
 |---|---|---|---|
-| ![Home](.github/android-home.png) | ![Page](.github/android-page.png) | ![Tabs](.github/android-tabs.png) | ![Settings](.github/android-settings.png) |
+| ![Home](.github/android-home.png) | ![Page](.github/android-page.png) | ![Tabs Dark](.github/android-dark-tabs.png) | ![Settings Dark](.github/android-dark-settings.png) |
 
 ### Mac → Android Transfer (Bring Things Over)
 Open **Menu → Settings & Mac Import → Import Mac File** to import directly from macOS Search exports:

@@ -2,14 +2,19 @@ package com.searchdroid.browser
 
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import com.searchdroid.browser.model.LookMode
 import com.searchdroid.browser.ui.BrowserScreen
 import com.searchdroid.browser.ui.BrowserState
 import com.searchdroid.browser.ui.SearchTheme
@@ -49,6 +54,20 @@ class MainActivity : ComponentActivity() {
         handleIntentUrl(intent)
 
         setContent {
+            val sysDark = isSystemInDarkTheme()
+            val isDark = when (browserState.settings.look) {
+                LookMode.SYSTEM -> sysDark
+                LookMode.LIGHT -> false
+                LookMode.DARK -> true
+            }
+            SideEffect {
+                val style = if (isDark) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             SearchTheme(lookMode = browserState.settings.look) {
                 BrowserScreen(
                     state = browserState,

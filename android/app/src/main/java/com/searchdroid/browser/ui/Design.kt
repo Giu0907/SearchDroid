@@ -1,6 +1,9 @@
 package com.searchdroid.browser.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -44,7 +47,7 @@ val LightSearchPalette = SearchPalette(
     unsafe = Color(0xFFB5540A),
     tile = Color(0x14000000),
     pinLive = Color(0x1A000000),
-    privateAccent = Color(0xFF6B21A8)
+    privateAccent = Color(0xFF525252)
 )
 
 val DarkSearchPalette = SearchPalette(
@@ -61,7 +64,7 @@ val DarkSearchPalette = SearchPalette(
     unsafe = Color(0xFFFABF24),
     tile = Color(0x16FFFFFF),
     pinLive = Color(0x1DFFFFFF),
-    privateAccent = Color(0xFFC084FC)
+    privateAccent = Color(0xFFA3A3A3)
 )
 
 /** Space accent colors matching Search's space palette. */
@@ -90,5 +93,37 @@ fun SearchTheme(
         LookMode.DARK -> true
     }
     val palette = if (dark) DarkSearchPalette else LightSearchPalette
-    CompositionLocalProvider(LocalSearchPalette provides palette, content = content)
+    val colorScheme = if (dark) {
+        darkColorScheme(
+            primary = palette.ink,
+            onPrimary = palette.ground,
+            secondary = palette.muted,
+            onSecondary = palette.ground,
+            background = palette.frame,
+            onBackground = palette.ink,
+            surface = palette.ground,
+            onSurface = palette.ink,
+            surfaceVariant = palette.wash,
+            onSurfaceVariant = palette.muted,
+            outline = palette.hairline
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.ink,
+            onPrimary = palette.ground,
+            secondary = palette.muted,
+            onSecondary = palette.ground,
+            background = palette.frame,
+            onBackground = palette.ink,
+            surface = palette.ground,
+            onSurface = palette.ink,
+            surfaceVariant = palette.wash,
+            onSurfaceVariant = palette.muted,
+            outline = palette.hairline
+        )
+    }
+
+    CompositionLocalProvider(LocalSearchPalette provides palette) {
+        MaterialTheme(colorScheme = colorScheme, content = content)
+    }
 }

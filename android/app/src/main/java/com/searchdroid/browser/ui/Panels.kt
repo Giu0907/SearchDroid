@@ -527,11 +527,10 @@ private fun SettingsPanel(
             Text("Appearance", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LookMode.entries.forEach { mode ->
-                    val selected = s.look == mode
-                    FilterChip(
-                        selected = selected,
-                        onClick = { state.updateSettings { it.copy(look = mode) } },
-                        label = { Text(mode.rawValue.replaceFirstChar { it.uppercase() }) }
+                    SearchChoicePill(
+                        label = mode.rawValue.replaceFirstChar { it.uppercase() },
+                        selected = s.look == mode,
+                        onClick = { state.updateSettings { it.copy(look = mode) } }
                     )
                 }
             }
@@ -539,10 +538,10 @@ private fun SettingsPanel(
             Text("Blank Tab Wall", color = p.muted, fontSize = 13.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BlankWallStyle.entries.forEach { wall ->
-                    FilterChip(
+                    SearchChoicePill(
+                        label = wall.label,
                         selected = s.blankWallStyle == wall,
-                        onClick = { state.updateSettings { it.copy(blankWallStyle = wall) } },
-                        label = { Text(wall.label) }
+                        onClick = { state.updateSettings { it.copy(blankWallStyle = wall) } }
                     )
                 }
             }
@@ -551,10 +550,10 @@ private fun SettingsPanel(
             Text("Search Engine", color = p.ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SearchEngineOption.entries.forEach { engine ->
-                    FilterChip(
+                    SearchChoicePill(
+                        label = engine.label,
                         selected = s.searchEngine == engine,
-                        onClick = { state.updateSettings { it.copy(searchEngine = engine) } },
-                        label = { Text(engine.label) }
+                        onClick = { state.updateSettings { it.copy(searchEngine = engine) } }
                     )
                 }
             }
@@ -599,13 +598,50 @@ private fun SettingsPanel(
 }
 
 @Composable
+private fun SearchChoicePill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalSearchPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) p.ink else p.ground)
+            .border(0.5.dp, if (selected) p.ink else p.hairline, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(
+            label,
+            color = if (selected) p.ground else p.muted,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
 private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     val p = LocalSearchPalette.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, color = p.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Box(
+            modifier = Modifier
+                .size(width = 42.dp, height = 24.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (checked) p.ink else p.wash)
+                .padding(2.dp),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(p.ground)
+            )
+        }
     }
 }
