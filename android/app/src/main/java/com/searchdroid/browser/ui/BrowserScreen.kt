@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
@@ -149,8 +150,11 @@ fun BrowserScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                IconButton(onClick = { state.goBack() }, modifier = Modifier.size(34.dp)) {
+                IconButton(onClick = { state.goBack() }, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = p.muted, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = { state.goHome() }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Default.Home, contentDescription = "Home", tint = p.muted, modifier = Modifier.size(18.dp))
                 }
 
                 // Single Omnibox Field

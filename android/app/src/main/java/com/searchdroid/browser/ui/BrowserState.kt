@@ -458,6 +458,26 @@ class BrowserState(private val context: Context) {
         storage.saveHistory(history)
     }
 
+    fun goHome() {
+        activePanel = ActivePanel.NONE
+        siteCardVisible = false
+        findInPageVisible = false
+        val home = settings.homePageUrl.trim()
+        if (home.isNotEmpty()) {
+            navigate(home)
+        } else {
+            val tabId = focusedTab?.id ?: activeTabId
+            val idx = tabs.indexOfFirst { it.id == tabId }
+            if (idx >= 0) {
+                webViews.remove(tabId)?.destroy()
+                tabs[idx] = tabs[idx].copy(url = "", title = "New Tab")
+                if (tabId == activeTabId) omniboxText = ""
+                canGoBackCurrent = false
+                storage.saveTabs(tabs)
+            }
+        }
+    }
+
     fun toggleBookmarkForCurrent() {
         val tab = focusedTab ?: return
         if (tab.url.isBlank()) return
